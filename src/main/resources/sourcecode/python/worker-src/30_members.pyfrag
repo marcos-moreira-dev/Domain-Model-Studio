@@ -1,0 +1,378 @@
+def _modifiers_for_type_ref(type_ref, annotation_node=None):
+    out = []
+    if type_ref.get("optionalLike"):
+        out.append("OPTIONAL")
+    if isinstance(annotation_node, ast.Subscript):
+        simple = _simple_name(_safe_unparse(annotation_node.value))
+        if simple in _FINAL_NAMES:
+            out.append("READONLY")
+        if simple in _CLASSVAR_NAMES:
+            out.append("STATIC")
+    return out
+
+
+def _method_signature(node):
+    args = _safe_unparse(node.args)
+    returns = _annotation_text(node.returns)
+    prefix = "async " if isinstance(node, ast.AsyncFunctionDef) else ""
+    signature = f"{prefix}{node.name}({args})"
+    return signature + (f" -> {returns}" if returns else "")
+
+
+def _function_parameter_types(node):
+    result = {}
+    positional = list(getattr(node.args, "posonlyargs", [])) + list(node.args.args)
+    for arg in positional + list(node.args.kwonlyargs):
+        if arg.annotation is not None:
+            result[arg.arg] = arg.annotation
+    if node.args.vararg and node.args.vararg.annotation is not None:
+        result[node.args.vararg.arg] = node.args.vararg.annotation
+    if node.args.kwarg and node.args.kwarg.annotation is not None:
+        result[node.args.kwarg.arg] = node.args.kwarg.annotation
+    return result
+
+
+def _method_member(node, type_id):
+    decorators = _decorators(node)
+    names = {item["name"].rsplit(".", 1)[-1] for item in decorators}
+    kind = "CONSTRUCTOR" if node.name == "__init__" else ("PROPERTY" if "property" in names else "METHOD")
+    modifiers = []
+    metadata = {"python.methodBinding": "instance"}
+    if isinstance(node, ast.AsyncFunctionDef):
+        modifiers.append("ASYNC")
+    if "staticmethod" in names:
+        modifiers.append("STATIC")
+        metadata["python.methodBinding"] = "static"
+    elif "classmethod" in names:
+        metadata["python.methodBinding"] = "class"
+    if "abstractmethod" in names:
+        modifiers.append("ABSTRACT")
+    return_ref = _type_ref(node.returns)
+    metadata.update(_typing_metadata(return_ref))
+    metadata["python.parameterAnnotations"] = ";".join(
+        f"{name}:{_annotation_text(annotation)}" for name, annotation in _function_parameter_types(node).items()
+    )
+    return {
+        "id": f"{type_id}#member:{node.name}:{getattr(node, 'lineno', 0)}",
+        "kind": kind,
+        "name": node.name,
+        "type": return_ref["rawText"],
+        "typeRef": return_ref,
+        "signature": _method_signature(node),
+        "visibility": _visibility(node.name),
+        "annotations": decorators,
+        "modifiers": modifiers,
+        "metadata": metadata,
+        "sourceSpan": _span(node),
+        "confidence": "HIGH",
+    }
+
+
+def _module_function_member(node, type_id):
+    decorators = _decorators(node)
+    modifiers = []
+    if isinstance(node, ast.AsyncFunctionDef):
+        modifiers.append("ASYNC")
+    return_ref = _type_ref(node.returns)
+    metadata = {
+        "python.moduleFunction": "true",
+        "python.methodBinding": "module",
+        "python.parameterAnnotations": ";".join(
+            f"{name}:{_annotation_text(annotation)}"
+            for name, annotation in _function_parameter_types(node).items()
+        ),
+    }
+    metadata.update(_typing_metadata(return_ref))
+    return {
+        "id": f"{type_id}#function:{node.name}:{getattr(node, 'lineno', 0)}",
+        "kind": "METHOD",
+        "name": node.name,
+        "type": return_ref["rawText"],
+        "typeRef": return_ref,
+        "signature": _method_signature(node),
+        "visibility": _visibility(node.name),
+        "annotations": decorators,
+        "modifiers": modifiers,
+        "metadata": metadata,
+        "sourceSpan": _span(node),
+        "confidence": "HIGH",
+    }
+
+
+def _module_assignment_members(body, type_id):
+    members = []
+    ordinal = 0
+    for node in body:
+        name = ""
+        annotation = None
+        value = None
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name = node.target.id
+            annotation = node.annotation
+            value = node.value
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            value = node.value
+        if not name:
+            continue
+        metadata = {
+            "python.moduleAttribute": "true",
+            "python.attributeOrigin": "module-assignment",
+        }
+        metadata.update(_assignment_metadata(value))
+        members.append(_field_member(name, annotation, "", node, type_id, ordinal, metadata))
+        ordinal += 1
+    return members
+
+
+def _assignment_metadata(value):
+    out = {}
+    if value is None:
+        return out
+    raw = _safe_unparse(value)
+    if raw:
+        out["python.assignmentRaw"] = raw
+    if isinstance(value, ast.Call):
+        callee = _safe_unparse(value.func).strip()
+        if callee:
+            out["python.assignmentCall"] = callee
+        out["python.assignmentCallArgCount"] = str(len(value.args))
+        for index, argument in enumerate(value.args[:8]):
+            text = _safe_unparse(argument)
+            if text:
+                out[f"python.assignmentCallArg.{index}"] = text
+        for keyword in value.keywords:
+            if keyword.arg:
+                text = _safe_unparse(keyword.value)
+                if text:
+                    out[f"python.assignmentCallKeyword.{keyword.arg}"] = text
+        return out
+    if isinstance(value, ast.Constant):
+        out["python.assignmentValueKind"] = type(value.value).__name__
+        if isinstance(value.value, bool):
+            out["python.assignmentValue"] = str(value.value).lower()
+        elif value.value is None:
+            out["python.assignmentValue"] = "null"
+        else:
+            out["python.assignmentValue"] = str(value.value)
+    elif isinstance(value, (ast.Name, ast.Attribute)):
+        out["python.assignmentValueKind"] = "symbol"
+        out["python.assignmentValue"] = raw
+    return out
+
+
+def _field_member(name, annotation_node, raw_type, node, type_id, ordinal, metadata=None, confidence="HIGH"):
+    ref = _type_ref(annotation_node) if annotation_node is not None else _type_ref_from_text(raw_type)
+    type_text = ref["rawText"]
+    merged = dict(metadata or {})
+    merged.update(_typing_metadata(ref))
+    return {
+        "id": f"{type_id}#field:{name}:{getattr(node, 'lineno', 0)}:{ordinal}",
+        "kind": "FIELD",
+        "name": name,
+        "type": type_text,
+        "typeRef": ref,
+        "signature": f"{name}: {type_text}" if type_text else name,
+        "visibility": _visibility(name),
+        "annotations": [],
+        "modifiers": _modifiers_for_type_ref(ref, annotation_node),
+        "metadata": merged,
+        "sourceSpan": _span(node),
+        "confidence": confidence,
+    }
+
+
+def _self_attribute_target(node):
+    return node.attr if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "self" else ""
+
+
+def _iter_method_statements(node):
+    stack = list(reversed(node.body))
+    while stack:
+        current = stack.pop()
+        yield current
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        children = list(ast.iter_child_nodes(current))
+        stack.extend(reversed(children))
+
+
+def _infer_assignment_type(value, parameter_types):
+    if isinstance(value, ast.Name) and value.id in parameter_types:
+        return parameter_types[value.id], "parameter-annotation", "HIGH"
+    if isinstance(value, ast.Call):
+        callee = _safe_unparse(value.func).strip()
+        simple = _simple_name(callee)
+        if simple and simple not in {"list", "dict", "set", "tuple", "str", "int", "float", "bool", "bytes"}:
+            return None, callee, "MEDIUM"
+    return None, "", "HIGH"
+
+
+def _instance_members(method, type_id, start_ordinal):
+    if method.name != "__init__":
+        return []
+    parameters = _function_parameter_types(method)
+    found = {}
+    ordinal = start_ordinal
+    for stmt in _iter_method_statements(method):
+        name = ""
+        annotation = None
+        value = None
+        if isinstance(stmt, ast.AnnAssign):
+            name = _self_attribute_target(stmt.target)
+            annotation = stmt.annotation
+            value = stmt.value
+        elif isinstance(stmt, ast.Assign):
+            targets = [_self_attribute_target(target) for target in stmt.targets]
+            name = next((item for item in targets if item), "")
+            value = stmt.value
+        if not name or name in found:
+            continue
+        metadata = {
+            "python.instanceAttribute": "true",
+            "python.classAttribute": "false",
+            "python.attributeOrigin": "init-assignment",
+        }
+        confidence = "HIGH"
+        raw_type = ""
+        if annotation is not None:
+            metadata["python.typeEvidence"] = "annotation"
+        else:
+            inferred_node, inferred_text, confidence = _infer_assignment_type(value, parameters)
+            if inferred_node is not None:
+                annotation = inferred_node
+                metadata["python.typeEvidence"] = "parameter-annotation"
+            elif inferred_text:
+                raw_type = inferred_text
+                metadata["python.typeEvidence"] = "initializer-call"
+            else:
+                metadata["python.typeEvidence"] = "unknown"
+        found[name] = _field_member(name, annotation, raw_type, stmt, type_id, ordinal, metadata, confidence)
+        ordinal += 1
+    return list(found.values())
+
+
+def _class_members(node, type_id, dataclass_like=False, namedtuple_like=False):
+    members = []
+    names = set()
+    methods = []
+    for child in node.body:
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            methods.append(child)
+            members.append(_method_member(child, type_id))
+        elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+            metadata = {
+                "python.classAttribute": "true",
+                "python.instanceAttribute": "false",
+                "python.attributeOrigin": "class-annotation",
+            }
+            metadata.update(_assignment_metadata(child.value))
+            if dataclass_like:
+                metadata["python.dataclassField"] = "true"
+                metadata["python.classAttribute"] = "false"
+                metadata["python.instanceAttribute"] = "true"
+            if namedtuple_like:
+                metadata["python.namedTupleField"] = "true"
+                metadata["python.classAttribute"] = "false"
+                metadata["python.instanceAttribute"] = "true"
+            members.append(_field_member(child.target.id, child.annotation, "", child, type_id, len(members), metadata))
+            names.add(child.target.id)
+        elif isinstance(child, ast.Assign):
+            for target in child.targets:
+                if isinstance(target, ast.Name):
+                    assignment_metadata = {
+                        "python.classAttribute": "true",
+                        "python.instanceAttribute": "false",
+                        "python.attributeOrigin": "class-assignment",
+                    }
+                    assignment_metadata.update(_assignment_metadata(child.value))
+                    members.append(_field_member(
+                        target.id, None, "", child, type_id, len(members), assignment_metadata))
+                    names.add(target.id)
+    for method in methods:
+        for member in _instance_members(method, type_id, len(members)):
+            if member["name"] not in names:
+                members.append(member)
+                names.add(member["name"])
+    return members
+
+
+def _class_kind(base_names):
+    simple = {_simple_name(value) for value in base_names}
+    if simple.intersection(_ENUM_NAMES):
+        return "ENUM"
+    if simple.intersection(_NAMEDTUPLE_NAMES):
+        return "RECORD"
+    if "Protocol" in simple:
+        return "INTERFACE"
+    return "CLASS"
+
+
+def _class_modifiers(node, base_names, members):
+    simple = {_simple_name(value) for value in base_names}
+    modifiers = []
+    if simple.intersection({"ABC", "Protocol"}) or any("ABSTRACT" in item["modifiers"] for item in members):
+        modifiers.append("ABSTRACT")
+    return modifiers
+
+
+def _class_stereotypes(node, base_names):
+    simple = {_simple_name(value) for value in base_names}
+    decorators = {_simple_name(value) for value in _decorator_names(node)}
+    out = []
+    if "Protocol" in simple:
+        out.append("protocol")
+    if "ABC" in simple:
+        out.append("abc")
+    if simple.intersection(_ENUM_NAMES):
+        out.append("enum")
+    if simple.intersection(_NAMEDTUPLE_NAMES):
+        out.append("namedtuple")
+    if decorators.intersection(_DATACLASS_NAMES):
+        out.append("dataclass")
+    return out
+
+
+def _class_type_parameters(node, base_nodes, module_typevars):
+    names = []
+    for param in getattr(node, "type_params", []) or []:
+        name = getattr(param, "name", "") or _safe_unparse(param)
+        if name and name not in names:
+            names.append(name)
+    for base in base_nodes:
+        if isinstance(base, ast.Subscript) and _simple_name(_safe_unparse(base.value)) in _GENERIC_NAMES:
+            for item in _slice_nodes(base.slice):
+                value = _annotation_text(item)
+                if value and value not in names:
+                    names.append(value)
+    referenced_names = {
+        child.id
+        for base in base_nodes
+        for child in ast.walk(base)
+        if isinstance(child, ast.Name)
+    }
+    for value in module_typevars:
+        if value in referenced_names and value not in names:
+            names.append(value)
+    return names
+
+
+def _module_typevars(tree):
+    out = {}
+    for node in tree.body:
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        target = node.target if isinstance(node, ast.AnnAssign) else (node.targets[0] if len(node.targets) == 1 else None)
+        value = node.value
+        if not isinstance(target, ast.Name) or not isinstance(value, ast.Call):
+            continue
+        if _simple_name(_safe_unparse(value.func)) not in {"TypeVar", "TypeVarTuple", "ParamSpec"}:
+            continue
+        metadata = {"kind": _simple_name(_safe_unparse(value.func))}
+        for kw in value.keywords:
+            if kw.arg in {"bound", "default"}:
+                metadata[kw.arg] = _annotation_text(kw.value)
+        out[target.id] = metadata
+    return out
+
+

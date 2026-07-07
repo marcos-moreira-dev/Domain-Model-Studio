@@ -1,0 +1,40 @@
+snapshotVersion=2
+kind=parsed-code-project
+project=Python
+roots:
+  root|py|BACKEND|python:3.13:strict=false
+modules:
+  module|python-module:aliases|py|aliases|aliases|
+  module|python-module:shop|py|shop|shop|shop
+  module|python-module:shop.models|py|shop.models|shop.models|shop
+  module|python-module:shop.services|py|shop.services|shop.services|shop
+types:
+  type|python:aliases.ModernAlias|py|python-module:aliases|TYPE_ALIAS|aliases.ModernAlias||aliases.py|confidence=HIGH|modifiers=[]|stereotypes=[type-alias]|annotations=[]
+    metadata|declarationKind=type-alias,language=python,parserConfidence=HIGH,parserEngine=python-stdlib-ast,python.aliasTarget=dict[str, X],python.typeParameters=X,sourcePath=aliases.py
+  type|python:shop.models.User|py|python-module:shop.models|CLASS|shop.models.User|shop|shop/models.py|confidence=HIGH|modifiers=[]|stereotypes=[dataclass]|annotations=[dataclass]
+    metadata|declarationKind=class,language=python,parserConfidence=HIGH,parserEngine=python-stdlib-ast,python.dataclass=true,python.namedTuple=false,python.nestedDepth=0,python.typeParameters=,python.typeVarsAvailable=,sourcePath=shop/models.py
+    import|dataclasses.dataclass->dataclasses.dataclass|alias=dataclass|wildcard=false|static=false
+    member|python:shop.models.User#field:id:5:0|FIELD|id|str|id: str|PUBLIC|confidence=HIGH|modifiers=[]|annotations=[]|typeRef=str{simple=str,qualified=str,array=false,collection=false,optional=false,args=[]}
+      metadata|python.attributeOrigin=class-annotation,python.classAttribute=false,python.dataclassField=true,python.instanceAttribute=true,python.typingArgumentCount=0,python.typingCollection=false,python.typingOptional=false,python.typingRaw=str
+  type|python:shop.services.Repository|py|python-module:shop.services|INTERFACE|shop.services.Repository|shop|shop/services.py|confidence=HIGH|modifiers=[ABSTRACT]|stereotypes=[protocol]|annotations=[]
+    metadata|declarationKind=class,language=python,parserConfidence=HIGH,parserEngine=python-stdlib-ast,python.dataclass=false,python.namedTuple=false,python.nestedDepth=0,python.typeParameters=T,python.typeVarsAvailable=T,sourcePath=shop/services.py
+    import|.models.User->shop.models.User|alias=User|wildcard=false|static=false
+    import|typing.Protocol->typing.Protocol|alias=Protocol|wildcard=false|static=false
+    import|typing.TypeVar->typing.TypeVar|alias=TypeVar|wildcard=false|static=false
+    member|python:shop.services.Repository#member:get:7|METHOD|get|T|get(self, identifier: str) -> T|PUBLIC|confidence=HIGH|modifiers=[]|annotations=[]|typeRef=T{simple=T,qualified=T,array=false,collection=false,optional=false,args=[]}
+      metadata|python.methodBinding=instance,python.parameterAnnotations=identifier:str,python.typingArgumentCount=0,python.typingCollection=false,python.typingOptional=false,python.typingRaw=T
+  type|python:shop.services.UserService|py|python-module:shop.services|CLASS|shop.services.UserService|shop|shop/services.py|confidence=HIGH|modifiers=[]|stereotypes=[]|annotations=[]
+    metadata|declarationKind=class,language=python,parserConfidence=HIGH,parserEngine=python-stdlib-ast,python.dataclass=false,python.namedTuple=false,python.nestedDepth=0,python.typeParameters=,python.typeVarsAvailable=T,sourcePath=shop/services.py
+    import|.models.User->shop.models.User|alias=User|wildcard=false|static=false
+    import|typing.Protocol->typing.Protocol|alias=Protocol|wildcard=false|static=false
+    import|typing.TypeVar->typing.TypeVar|alias=TypeVar|wildcard=false|static=false
+    member|python:shop.services.UserService#field:owner:10:0|FIELD|owner|User|owner: User|PUBLIC|confidence=HIGH|modifiers=[]|annotations=[]|typeRef=User{simple=User,qualified=User,array=false,collection=false,optional=false,args=[]}
+      metadata|python.attributeOrigin=class-annotation,python.classAttribute=true,python.instanceAttribute=false,python.typingArgumentCount=0,python.typingCollection=false,python.typingOptional=false,python.typingRaw=User
+relations:
+  relation|python:shop.services.Repository#extends:0:Protocol|python:shop.services.Repository|EXTENDS|Protocol|confidence=HIGH|sourceMultiplicity=|targetMultiplicity=1|targetRef=Protocol[T]{simple=Protocol,qualified=Protocol,array=false,collection=false,optional=false,args=[T{simple=T,qualified=T,array=false,collection=false,optional=false,args=[]}]}|description=Herencia Python declarada en AST
+    metadata|language=python,relationConfidence=HIGH,relationDisplayPolicy=DEFAULT,relationEvidence=Relación confirmada por evidencia estructural explícita.,relationEvidenceScore=90,relationOwnershipHint=inheritance,relationSourceMember=,relationSourcePattern=base-class,relationSourceType=Protocol[T],semanticAssertionStatus=CONFIRMED,semanticEvidenceKind=LANGUAGE_AST
+    evidence|Relación confirmada por evidencia estructural explícita.||Protocol|confidence=HIGH|language=python,relationConfidence=HIGH,relationDisplayPolicy=DEFAULT,relationEvidence=Relación confirmada por evidencia estructural explícita.,relationEvidenceScore=90,relationOwnershipHint=inheritance,relationSourceMember=,relationSourcePattern=base-class,relationSourceType=Protocol[T],semanticAssertionStatus=CONFIRMED,semanticEvidenceKind=LANGUAGE_AST
+  relation|python:shop.services.UserService#relation:class-attribute-type:owner:10:User|python:shop.services.UserService|ASSOCIATION|User|confidence=HIGH|sourceMultiplicity=1|targetMultiplicity=|targetRef=User{simple=User,qualified=User,array=false,collection=false,optional=false,args=[]}|description=Tipo de atributo Python declarado en owner.
+    metadata|language=python,relationConfidence=HIGH,relationDisplayPolicy=DEFAULT,relationEvidence=Campo tipado explícito en el lenguaje.,relationEvidenceScore=90,relationOwnershipHint=structural-reference,relationSourceMember=owner,relationSourcePattern=class-attribute-type,relationSourceType=User,semanticAssertionStatus=CONFIRMED,semanticEvidenceKind=FIELD_TYPE
+    evidence|Campo tipado explícito en el lenguaje.|owner|User|confidence=HIGH|language=python,relationConfidence=HIGH,relationDisplayPolicy=DEFAULT,relationEvidence=Campo tipado explícito en el lenguaje.,relationEvidenceScore=90,relationOwnershipHint=structural-reference,relationSourceMember=owner,relationSourcePattern=class-attribute-type,relationSourceType=User,semanticAssertionStatus=CONFIRMED,semanticEvidenceKind=FIELD_TYPE
+warnings:

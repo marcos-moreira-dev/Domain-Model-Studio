@@ -1,0 +1,133 @@
+def _parse_requested_minor(value):
+    text = str(value or "").strip()
+    if not text:
+        return None
+    parts = text.split(".")
+    try:
+        major = int(parts[0])
+        minor = int(parts[1]) if len(parts) > 1 else 0
+    except (ValueError, TypeError):
+        return None
+    if major != 3:
+        return None
+    return minor
+
+
+def _parse_tree(source, filename, requested_minor):
+    if requested_minor is None:
+        return ast.parse(source, filename=filename, type_comments=True)
+    return ast.parse(source, filename=filename, type_comments=True, feature_version=(3, requested_minor))
+
+
+def _inside_root(root_real, file_real):
+    try:
+        return os.path.commonpath([root_real, file_real]) == root_real
+    except ValueError:
+        return False
+
+
+def _analyze(request_id, request):
+    response = _base(request_id)
+    diagnostics = []
+    modules = []
+    types = []
+    relations = []
+    source_root = os.path.realpath(str(request.get("sourceRoot") or ""))
+    limits = request.get("limits") or {}
+    max_files = int(limits.get("maxFiles") or 0)
+    max_total_bytes = int(limits.get("maxTotalSourceBytes") or 0)
+    files = list(request.get("files") or [])
+    requested_minor = _parse_requested_minor(request.get("requestedPythonVersion"))
+
+    if not source_root or not os.path.isdir(source_root):
+        return _protocol_error(request_id, "INVALID_SOURCE_ROOT", "sourceRoot is not a readable directory.")
+    if max_files > 0 and len(files) > max_files:
+        return _protocol_error(request_id, "FILE_LIMIT", "Requested file count exceeds maxFiles.")
+
+    total_bytes = 0
+    seen_modules = set()
+    for item in files:
+        relative_path = str(item.get("relativePath") or "").replace("\\", "/")
+        absolute_path = os.path.realpath(str(item.get("absolutePath") or ""))
+        size_bytes = int(item.get("sizeBytes") or 0)
+        total_bytes += max(0, size_bytes)
+        if max_total_bytes > 0 and total_bytes > max_total_bytes:
+            return _protocol_error(request_id, "SOURCE_BYTES_LIMIT", "Requested source size exceeds maxTotalSourceBytes.")
+        if not absolute_path or not _inside_root(source_root, absolute_path):
+            diagnostics.append(_diagnostic("FILE_OUTSIDE_ROOT", "ERROR", "File resolves outside sourceRoot.", relative_path))
+            continue
+        if not os.path.isfile(absolute_path):
+            diagnostics.append(_diagnostic("FILE_NOT_FOUND", "ERROR", "Source file is not readable.", relative_path))
+            continue
+        try:
+            with tokenize.open(absolute_path) as handle:
+                source = handle.read()
+            tree = _parse_tree(source, absolute_path, requested_minor)
+        except SyntaxError as exc:
+            diagnostics.append(_diagnostic(
+                "PYTHON_SYNTAX_ERROR", "ERROR", str(exc.msg or "Python syntax error."),
+                relative_path, int(exc.lineno or 0), int(exc.offset or 0)))
+            continue
+        except (OSError, UnicodeError, LookupError) as exc:
+            diagnostics.append(_diagnostic("PYTHON_SOURCE_READ_ERROR", "ERROR", str(exc), relative_path))
+            continue
+
+        module_name = _module_name(relative_path)
+        module_id = f"python-module:{module_name or '<root>'}"
+        if module_id not in seen_modules:
+            modules.append({
+                "id": module_id,
+                "qualifiedName": module_name,
+                "displayName": module_name or "<root>",
+                "relativePath": os.path.dirname(relative_path).replace("\\", "/"),
+            })
+            seen_modules.add(module_id)
+        module_imports = _imports(tree, module_name, relative_path)
+        module_typevars = _module_typevars(tree)
+        module_container = _module_function_container(tree.body, module_name, relative_path, module_imports)
+        if module_container is not None:
+            types.append(module_container)
+        _visit_classes(tree.body, module_name, relative_path, module_imports, [], module_typevars, types, relations)
+        for node in tree.body:
+            namedtuple = _functional_namedtuple(node, module_name, relative_path, module_imports)
+            if namedtuple is not None:
+                types.append(namedtuple)
+                _field_relations(namedtuple, relations, set(module_typevars.keys()) | {namedtuple["simpleName"]})
+            alias = _type_alias_item(node, module_name, relative_path, module_imports)
+            if alias is not None:
+                types.append(alias)
+                _type_alias_relations(node, alias, relations, set(module_typevars.keys()))
+
+    response["status"] = "PARTIAL" if diagnostics else "SUCCESS"
+    response["diagnostics"] = diagnostics
+    response["payload"] = {"modules": modules, "types": types, "relations": relations}
+    return response
+
+
+def main():
+    try:
+        request = json.load(sys.stdin)
+    except (ValueError, TypeError):
+        json.dump(_protocol_error("invalid-request", "INVALID_JSON", "Request JSON is invalid."), sys.stdout)
+        return
+
+    request_id = str(request.get("requestId") or "invalid-request")
+    if request.get("schemaVersion") != SCHEMA_VERSION:
+        json.dump(_protocol_error(request_id, "UNSUPPORTED_SCHEMA", "schemaVersion is not supported."), sys.stdout)
+        return
+    if request.get("protocolVersion") != PROTOCOL_VERSION:
+        json.dump(_protocol_error(request_id, "UNSUPPORTED_PROTOCOL", "protocolVersion is not supported."), sys.stdout)
+        return
+
+    operation = request.get("operation")
+    if operation == "capabilities":
+        response = _capabilities(request_id)
+    elif operation == "analyze":
+        response = _analyze(request_id, request)
+    else:
+        response = _protocol_error(request_id, "UNKNOWN_OPERATION", "Operation is not supported.")
+    json.dump(response, sys.stdout, ensure_ascii=False, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

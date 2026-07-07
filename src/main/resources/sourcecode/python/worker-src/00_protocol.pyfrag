@@ -1,0 +1,144 @@
+"""DMS Python engine protocol v1.
+
+Parses Python source with the stdlib ``ast`` module. Project code is never executed
+or imported. The worker reads only files supplied by the Java host after root and
+request-limit validation.
+"""
+
+import ast
+import json
+import os
+import platform
+import sys
+import tokenize
+
+SCHEMA_VERSION = 1
+PROTOCOL_VERSION = "1.0"
+ENGINE_ID = "dms-python-engine"
+ENGINE_VERSION = "1.7.0-http-structural-evidence"
+MIN_LANGUAGE = "3.10"
+
+_NONE_NAMES = {"None", "NoneType"}
+_COLLECTION_NAMES = {
+    "list", "List", "set", "Set", "frozenset", "FrozenSet", "tuple", "Tuple",
+    "Sequence", "MutableSequence", "Collection", "Iterable", "Deque", "deque",
+}
+_MAPPING_NAMES = {"dict", "Dict", "Mapping", "MutableMapping", "DefaultDict", "OrderedDict"}
+_OPTIONAL_NAMES = {"Optional"}
+_UNION_NAMES = {"Union"}
+_CLASSVAR_NAMES = {"ClassVar"}
+_FINAL_NAMES = {"Final"}
+_GENERIC_NAMES = {"Generic", "Protocol"}
+_ENUM_NAMES = {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"}
+_NAMEDTUPLE_NAMES = {"NamedTuple"}
+_DATACLASS_NAMES = {"dataclass"}
+_RELATION_WRAPPER_NAMES = (
+    _COLLECTION_NAMES | _MAPPING_NAMES | _OPTIONAL_NAMES | _UNION_NAMES |
+    _CLASSVAR_NAMES | _FINAL_NAMES | _GENERIC_NAMES | {
+        "Annotated", "Required", "NotRequired", "Literal", "Type", "type",
+        "Callable", "Awaitable", "Coroutine", "AsyncIterator", "AsyncIterable",
+    }
+)
+_RELATION_IGNORED_NAMES = {
+    "Any", "Self", "Never", "NoReturn", "None", "NoneType", "object",
+    "str", "int", "float", "bool", "bytes", "bytearray", "memoryview",
+    "complex", "range", "slice", "list", "dict", "set", "frozenset",
+    "tuple", "type", "Exception", "BaseException", "Decimal", "UUID",
+    "date", "datetime", "time", "timedelta", "Path",
+}
+
+
+def _engine():
+    return {
+        "id": ENGINE_ID,
+        "version": ENGINE_VERSION,
+        "runtimeVersion": platform.python_version(),
+    }
+
+
+def _base(request_id):
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "protocolVersion": PROTOCOL_VERSION,
+        "requestId": request_id,
+        "engine": _engine(),
+    }
+
+
+def _maximum_language():
+    return f"{sys.version_info.major}.{sys.version_info.minor}"
+
+
+def _capabilities(request_id):
+    response = _base(request_id)
+    response["capability"] = {
+        "available": True,
+        "structuralAnalysisAvailable": True,
+        "minimumLanguageVersion": MIN_LANGUAGE,
+        "maximumLanguageVersion": _maximum_language(),
+        "features": [
+            "versioned-protocol-v1",
+            "bounded-io",
+            "no-project-execution",
+            "no-project-imports",
+            "python-stdlib-ast",
+            "classes",
+            "multiple-inheritance",
+            "nested-classes",
+            "class-attributes",
+            "instance-attributes",
+            "constructor-assignments",
+            "methods",
+            "decorators",
+            "imports",
+            "source-spans",
+            "protocols",
+            "abc-types",
+            "enums",
+            "typing-annotations",
+            "optional-union-types",
+            "generic-type-arguments",
+            "forward-references",
+            "type-vars",
+            "dataclasses",
+            "named-tuples",
+            "type-aliases",
+            "absolute-relative-import-resolution",
+            "module-binding-alias-resolution",
+            "src-layout-import-roots",
+            "pep420-namespace-packages",
+            "pep695-local-type-parameter-filtering",
+            "evidence-based-relations",
+            "assignment-call-provenance",
+            "assignment-literal-provenance",
+            "decorated-module-functions",
+            "module-assignment-provenance",
+        ],
+        "projectExecutionAllowed": False,
+        "projectImportsAllowed": False,
+        "findings": [
+            "Structural extraction uses Python stdlib ast without importing or executing project modules."
+        ],
+    }
+    return response
+
+
+def _protocol_error(request_id, code, message):
+    response = _base(request_id)
+    response["status"] = "FAILED"
+    response["diagnostics"] = [_diagnostic(code, "ERROR", message)]
+    response["payload"] = {}
+    return response
+
+
+def _diagnostic(code, severity, message, relative_path="", line=0, column=0):
+    return {
+        "code": code,
+        "severity": severity,
+        "message": message,
+        "relativePath": relative_path,
+        "line": line,
+        "column": column,
+    }
+
+

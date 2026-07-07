@@ -1,0 +1,264 @@
+def _safe_unparse(node):
+    if node is None:
+        return ""
+    try:
+        return ast.unparse(node).strip()
+    except (ValueError, TypeError, AttributeError):
+        return ""
+
+
+def _span(node):
+    return {
+        "startLine": int(getattr(node, "lineno", 0) or 0),
+        "startColumn": int(getattr(node, "col_offset", -1) + 1) if hasattr(node, "col_offset") else 0,
+        "endLine": int(getattr(node, "end_lineno", 0) or 0),
+        "endColumn": int(getattr(node, "end_col_offset", -1) + 1) if hasattr(node, "end_col_offset") else 0,
+    }
+
+
+def _decorators(node):
+    out = []
+    for item in getattr(node, "decorator_list", []):
+        raw = _safe_unparse(item)
+        if raw:
+            out.append({
+                "name": raw.split("(", 1)[0],
+                "rawText": "@" + raw,
+                "arguments": {},
+                "sourceSpan": _span(item),
+            })
+    return out
+
+
+def _decorator_names(node):
+    return [item["name"] for item in _decorators(node)]
+
+
+def _simple_name(value):
+    text = str(value or "").strip().strip("'\"")
+    if not text:
+        return ""
+    # Normalize parametrized bases such as Protocol[T] or Generic[T] before
+    # classifying them. This helper is intentionally conservative: it only
+    # strips top-level generic/call decorations and keeps the final qualifier.
+    for marker in ("[", "("):
+        index = text.find(marker)
+        if index >= 0:
+            text = text[:index].strip()
+    return text.rsplit(".", 1)[-1]
+
+
+def _visibility(name):
+    if name.startswith("__") and not name.endswith("__"):
+        return "PRIVATE"
+    if name.startswith("_") and not name.startswith("__"):
+        return "PROTECTED"
+    return "PUBLIC"
+
+
+def _module_name(relative_path):
+    normalized = relative_path.replace("\\", "/")
+    if normalized.endswith(".py"):
+        normalized = normalized[:-3]
+    parts = [part for part in normalized.split("/") if part and part != "."]
+    if parts and parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+def _package_name(module_name):
+    return module_name.rsplit(".", 1)[0] if "." in module_name else ""
+
+
+def _absolute_import_module(module_name, relative_path, level, imported_module):
+    level = int(level or 0)
+    if level <= 0:
+        return str(imported_module or "")
+    normalized_path = str(relative_path or "").replace("\\", "/")
+    is_package_init = normalized_path.endswith("/__init__.py") or normalized_path == "__init__.py"
+    current_package = module_name if is_package_init else _package_name(module_name)
+    package_parts = [part for part in current_package.split(".") if part]
+    ascend = max(0, level - 1)
+    if ascend > len(package_parts):
+        return ""
+    if ascend:
+        package_parts = package_parts[:-ascend]
+    imported_parts = [part for part in str(imported_module or "").split(".") if part]
+    return ".".join(package_parts + imported_parts)
+
+
+def _imports(tree, module_name="", relative_path=""):
+    items = []
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                items.append({
+                    "rawName": alias.name,
+                    "qualifiedName": alias.name,
+                    # alias representa también el nombre enlazado localmente. Para
+                    # ``import pkg.models`` Python enlaza ``pkg``; con ``as`` enlaza
+                    # el alias explícito. Esto permite resolver refs como m.User.
+                    "alias": alias.asname or alias.name.split(".", 1)[0],
+                    "wildcard": False,
+                    "staticImport": False,
+                    "sourceSpan": _span(node),
+                })
+        elif isinstance(node, ast.ImportFrom):
+            prefix = "." * int(node.level or 0)
+            raw_module = prefix + (node.module or "")
+            resolved_module = _absolute_import_module(
+                module_name, relative_path, node.level, node.module or "")
+            for alias in node.names:
+                raw_qualified = raw_module + ("." if raw_module and not raw_module.endswith(".") else "") + alias.name
+                qualified = resolved_module + ("." if resolved_module else "") + alias.name
+                # Preserve the exact source spelling for auditability while
+                # exposing an absolute qualified name to the neutral resolver.
+                items.append({
+                    "rawName": raw_qualified,
+                    "qualifiedName": qualified or raw_qualified,
+                    # ``from pkg import models`` enlaza ``models`` incluso sin as.
+                    "alias": alias.asname or alias.name,
+                    "wildcard": alias.name == "*",
+                    "staticImport": False,
+                    "sourceSpan": _span(node),
+                })
+    return items
+
+
+def _annotation_text(node):
+    if node is None:
+        return ""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value.strip()
+    return _safe_unparse(node)
+
+
+def _slice_nodes(node):
+    if isinstance(node, ast.Tuple):
+        return list(node.elts)
+    return [node]
+
+
+def _type_ref(node=None, raw_text=""):
+    raw = _annotation_text(node).strip() if node is not None else str(raw_text or "").strip()
+    if not raw:
+        return {
+            "rawText": "", "simpleName": "", "qualifiedName": "", "typeArguments": [],
+            "arrayLike": False, "collectionLike": False, "optionalLike": False,
+        }
+
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return _type_ref(raw_text=node.value)
+
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        left = _type_ref(node.left)
+        right = _type_ref(node.right)
+        args = [left, right]
+        optional = any(_simple_name(arg.get("rawText")) in _NONE_NAMES or arg.get("optionalLike") for arg in args)
+        return {
+            "rawText": raw,
+            "simpleName": "Union",
+            "qualifiedName": "Union",
+            "typeArguments": args,
+            "arrayLike": False,
+            "collectionLike": any(arg.get("collectionLike") for arg in args),
+            "optionalLike": optional,
+        }
+
+    if isinstance(node, ast.Subscript):
+        base = _safe_unparse(node.value).strip()
+        simple = _simple_name(base)
+        args = [_type_ref(item) for item in _slice_nodes(node.slice)]
+        optional = simple in _OPTIONAL_NAMES or (
+            simple in _UNION_NAMES and any(
+                _simple_name(arg.get("rawText")) in _NONE_NAMES or arg.get("optionalLike")
+                for arg in args
+            )
+        )
+        collection = simple in _COLLECTION_NAMES or simple in _MAPPING_NAMES
+        return {
+            "rawText": raw,
+            "simpleName": simple,
+            "qualifiedName": base,
+            "typeArguments": args,
+            "arrayLike": False,
+            "collectionLike": collection,
+            "optionalLike": optional,
+        }
+
+    qualified = raw.strip("'\"")
+    simple = _simple_name(qualified)
+    return {
+        "rawText": qualified,
+        "simpleName": simple,
+        "qualifiedName": qualified,
+        "typeArguments": [],
+        "arrayLike": False,
+        "collectionLike": simple in _COLLECTION_NAMES or simple in _MAPPING_NAMES,
+        "optionalLike": simple in _NONE_NAMES,
+    }
+
+
+def _type_ref_from_text(raw_text):
+    text = str(raw_text or "").strip()
+    if not text:
+        return _type_ref(raw_text="")
+    try:
+        parsed = ast.parse(text, mode="eval").body
+    except (SyntaxError, ValueError):
+        return _type_ref(raw_text=text)
+    return _type_ref(parsed)
+
+
+def _typing_metadata(type_ref):
+    return {
+        "python.typingRaw": type_ref.get("rawText", ""),
+        "python.typingOptional": str(bool(type_ref.get("optionalLike"))).lower(),
+        "python.typingCollection": str(bool(type_ref.get("collectionLike"))).lower(),
+        "python.typingArgumentCount": str(len(type_ref.get("typeArguments") or [])),
+    }
+
+
+def _relation_targets(type_ref, excluded_names=None):
+    excluded = set(excluded_names or []) | _RELATION_IGNORED_NAMES | _NONE_NAMES
+    out = []
+    seen = set()
+
+    def add_target(ref, collection_context, optional_context):
+        simple = _simple_name(ref.get("simpleName") or ref.get("qualifiedName") or ref.get("rawText"))
+        if not simple or simple in excluded or simple in _RELATION_WRAPPER_NAMES or not simple.isidentifier():
+            return
+        key = (simple, bool(collection_context), bool(optional_context))
+        if key in seen:
+            return
+        seen.add(key)
+        out.append({
+            "targetTypeName": simple,
+            "targetTypeRef": ref,
+            "collectionLike": bool(collection_context),
+            "optionalLike": bool(optional_context),
+        })
+
+    def visit(ref, collection_context=False, optional_context=False):
+        if not isinstance(ref, dict):
+            return
+        simple = _simple_name(ref.get("simpleName") or ref.get("qualifiedName") or ref.get("rawText"))
+        collection = bool(collection_context or ref.get("collectionLike"))
+        optional = bool(optional_context or ref.get("optionalLike"))
+        args = list(ref.get("typeArguments") or [])
+
+        if simple == "Literal":
+            return
+        if simple == "Annotated":
+            if args:
+                visit(args[0], collection, optional)
+            return
+
+        add_target(ref, collection, optional)
+        for arg in args:
+            visit(arg, collection, optional)
+
+    visit(type_ref)
+    return out
+
+

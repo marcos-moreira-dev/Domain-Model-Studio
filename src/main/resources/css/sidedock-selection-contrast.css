@@ -1,0 +1,44 @@
+/*
+ * Domain Model Studio — contraste de selección en SideDock.
+ *
+ * Política transversal:
+ * - los elementos seleccionados en listas/árboles del SideDock deben ser
+ *   legibles en capturas, presentaciones y uso diario;
+ * - el fondo seleccionado usa el acento principal;
+ * - todo texto dentro de la celda seleccionada pasa a blanco;
+ * - no cambia la semántica de selección del canvas.
+ */
+.side-dock-module-frame .list-view .list-cell:filled:selected,
+.side-dock-module-frame .list-view .list-cell:filled:selected:focused,
+.side-dock-module-frame .tree-view .tree-cell:filled:selected,
+.side-dock-module-frame .tree-view .tree-cell:filled:selected:focused,
+.model-tree .tree-cell:filled:selected,
+.model-tree .tree-cell:filled:selected:focused {
+    -fx-background-color: -dms-accent;
+    -fx-text-fill: white;
+}
+.side-dock-module-frame .list-view .list-cell:filled:selected Label,
+.side-dock-module-frame .list-view .list-cell:filled:selected Text,
+.side-dock-module-frame .tree-view .tree-cell:filled:selected Label,
+.side-dock-module-frame .tree-view .tree-cell:filled:selected Text,
+.model-tree .tree-cell:filled:selected Label,
+.model-tree .tree-cell:filled:selected Text {
+    -fx-text-fill: white;
+    -fx-fill: white;
+}
+.side-dock-module-frame .list-view .list-cell:filled:selected .text,
+.side-dock-module-frame .tree-view .tree-cell:filled:selected .text,
+.model-tree .tree-cell:filled:selected .text {
+    -fx-fill: white;
+}
+.side-dock-module-frame .list-view .list-cell:filled:selected:hover,
+.side-dock-module-frame .tree-view .tree-cell:filled:selected:hover,
+.model-tree .tree-cell:filled:selected:hover {
+    -fx-background-color: -dms-accent-hover;
+}
+.side-dock-module-frame .list-view .list-cell:filled:hover,
+.side-dock-module-frame .tree-view .tree-cell:filled:hover,
+.model-tree .tree-cell:filled:hover {
+    -fx-background-color: -dms-accent-soft;
+    -fx-text-fill: -dms-text;
+}

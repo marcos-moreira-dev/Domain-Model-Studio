@@ -1,0 +1,198 @@
+def _module_function_container(body, module_name, relative_path, imports):
+    decorated_functions = [
+        node for node in body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _decorators(node)
+    ]
+    if not decorated_functions:
+        return None
+    module_label = module_name.rsplit(".", 1)[-1] if module_name else "root"
+    qualified = f"{module_name}.__module_functions__" if module_name else "__module_functions__"
+    type_id = f"python-module-functions:{module_name or '<root>'}"
+    members = _module_assignment_members(body, type_id)
+    members.extend(_module_function_member(node, type_id) for node in decorated_functions)
+    return {
+        "id": type_id,
+        "moduleId": f"python-module:{module_name or '<root>'}",
+        "qualifiedName": qualified,
+        "simpleName": f"{module_label}Module",
+        "kind": "CLASS",
+        "relativePath": relative_path,
+        "packageName": _package_name(module_name),
+        "members": members,
+        "annotations": [],
+        "imports": imports,
+        "modifiers": ["SYNTHETIC"],
+        "stereotypes": ["module"],
+        "metadata": {
+            "language": "python",
+            "parserEngine": "python-stdlib-ast",
+            "parserConfidence": "HIGH",
+            "declarationKind": "module-functions",
+            "sourcePath": relative_path,
+            "synthetic": "true",
+            "python.moduleContainer": "true",
+            "python.moduleName": module_name,
+        },
+        "sourceSpan": _span(decorated_functions[0]),
+        "confidence": "HIGH",
+    }
+
+
+def _visit_classes(body, module_name, relative_path, imports, parent_names, module_typevars, types, relations):
+    for node in body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        names = parent_names + [node.name]
+        local_name = ".".join(names)
+        qualified = f"{module_name}.{local_name}" if module_name else local_name
+        type_id = f"python:{qualified}"
+        module_id = f"python-module:{module_name or '<root>'}"
+        base_nodes = list(node.bases)
+        bases = [_annotation_text(base) for base in base_nodes if _annotation_text(base)]
+        base_simple = {_simple_name(value) for value in bases}
+        decorators = _decorators(node)
+        decorator_simple = {_simple_name(value["name"]) for value in decorators}
+        dataclass_like = bool(decorator_simple.intersection(_DATACLASS_NAMES))
+        namedtuple_like = bool(base_simple.intersection(_NAMEDTUPLE_NAMES))
+        members = _class_members(node, type_id, dataclass_like, namedtuple_like)
+        type_parameters = _class_type_parameters(node, base_nodes, module_typevars)
+        metadata = {
+            "language": "python",
+            "parserEngine": "python-stdlib-ast",
+            "parserConfidence": "HIGH",
+            "declarationKind": "class",
+            "sourcePath": relative_path,
+            "python.nestedDepth": str(len(parent_names)),
+            "python.typeParameters": ",".join(type_parameters),
+            "python.dataclass": str(dataclass_like).lower(),
+            "python.namedTuple": str(namedtuple_like).lower(),
+            "python.typeVarsAvailable": ",".join(module_typevars.keys()),
+        }
+        type_item = {
+            "id": type_id,
+            "moduleId": module_id,
+            "qualifiedName": qualified,
+            "simpleName": node.name,
+            "kind": _class_kind(bases),
+            "relativePath": relative_path,
+            "packageName": _package_name(module_name),
+            "members": members,
+            "annotations": decorators,
+            "imports": imports,
+            "modifiers": _class_modifiers(node, bases, members),
+            "stereotypes": _class_stereotypes(node, bases),
+            "metadata": metadata,
+            "sourceSpan": _span(node),
+            "confidence": "HIGH",
+        }
+        types.append(type_item)
+        excluded_names = set(module_typevars.keys()) | set(type_parameters) | {node.name}
+        _field_relations(type_item, relations, excluded_names)
+        for child in node.body:
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                _signature_relations(child, type_id, relative_path, relations, excluded_names)
+        for index, base in enumerate(bases):
+            base_ref = _type_ref(base_nodes[index]) if index < len(base_nodes) else _type_ref_from_text(base)
+            target_name = _simple_name(base_ref.get("simpleName") or base)
+            relations.append({
+                "id": f"{type_id}#extends:{index}:{target_name}",
+                "sourceTypeId": type_id,
+                "targetTypeName": target_name,
+                "targetTypeRef": base_ref,
+                "kind": "EXTENDS",
+                "description": "Herencia Python declarada en AST",
+                "relativePath": relative_path,
+                "metadata": {
+                    "language": "python",
+                    "relationSourcePattern": "base-class",
+                    "relationSourceMember": "",
+                    "relationSourceType": base,
+                    "relationOwnershipHint": "inheritance",
+                },
+                "sourceMultiplicity": _multiplicity_unknown(),
+                "targetMultiplicity": _multiplicity_one(),
+                "sourceSpan": _span(node),
+                "confidence": "HIGH",
+            })
+        _visit_classes(node.body, module_name, relative_path, imports, names, module_typevars, types, relations)
+
+
+def _functional_namedtuple(node, module_name, relative_path, imports):
+    if not isinstance(node, ast.Assign) or len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
+        return None
+    if not isinstance(node.value, ast.Call) or _simple_name(_safe_unparse(node.value.func)) != "NamedTuple":
+        return None
+    name = node.targets[0].id
+    type_id = f"python:{module_name + '.' if module_name else ''}{name}"
+    members = []
+    if len(node.value.args) >= 2 and isinstance(node.value.args[1], (ast.List, ast.Tuple)):
+        for item in node.value.args[1].elts:
+            if isinstance(item, (ast.List, ast.Tuple)) and len(item.elts) >= 2:
+                field_name_node, field_type_node = item.elts[0], item.elts[1]
+                field_name = field_name_node.value if isinstance(field_name_node, ast.Constant) and isinstance(field_name_node.value, str) else ""
+                if field_name:
+                    members.append(_field_member(
+                        field_name, field_type_node, "", item, type_id, len(members),
+                        {"python.instanceAttribute": "true", "python.classAttribute": "false", "python.namedTupleField": "true", "python.attributeOrigin": "namedtuple-factory"}))
+    qualified = f"{module_name}.{name}" if module_name else name
+    return {
+        "id": type_id,
+        "moduleId": f"python-module:{module_name or '<root>'}",
+        "qualifiedName": qualified,
+        "simpleName": name,
+        "kind": "RECORD",
+        "relativePath": relative_path,
+        "packageName": _package_name(module_name),
+        "members": members,
+        "annotations": [],
+        "imports": imports,
+        "modifiers": [],
+        "stereotypes": ["namedtuple"],
+        "metadata": {
+            "language": "python", "parserEngine": "python-stdlib-ast", "parserConfidence": "HIGH",
+            "declarationKind": "namedtuple", "sourcePath": relative_path, "python.namedTuple": "true",
+        },
+        "sourceSpan": _span(node),
+        "confidence": "HIGH",
+    }
+
+
+def _type_alias_item(node, module_name, relative_path, imports):
+    alias_name = ""
+    value_node = None
+    type_parameters = []
+    if hasattr(ast, "TypeAlias") and isinstance(node, ast.TypeAlias):
+        alias_name = getattr(node.name, "id", "") or _safe_unparse(node.name)
+        value_node = node.value
+        type_parameters = [getattr(item, "name", "") or _safe_unparse(item) for item in getattr(node, "type_params", []) or []]
+    elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        if _simple_name(_annotation_text(node.annotation)) == "TypeAlias":
+            alias_name = node.target.id
+            value_node = node.value
+    if not alias_name or value_node is None:
+        return None
+    qualified = f"{module_name}.{alias_name}" if module_name else alias_name
+    raw = _annotation_text(value_node)
+    return {
+        "id": f"python:{qualified}",
+        "moduleId": f"python-module:{module_name or '<root>'}",
+        "qualifiedName": qualified,
+        "simpleName": alias_name,
+        "kind": "TYPE_ALIAS",
+        "relativePath": relative_path,
+        "packageName": _package_name(module_name),
+        "members": [],
+        "annotations": [],
+        "imports": imports,
+        "modifiers": [],
+        "stereotypes": ["type-alias"],
+        "metadata": {
+            "language": "python", "parserEngine": "python-stdlib-ast", "parserConfidence": "HIGH",
+            "declarationKind": "type-alias", "sourcePath": relative_path,
+            "python.aliasTarget": raw, "python.typeParameters": ",".join(item for item in type_parameters if item),
+        },
+        "sourceSpan": _span(node),
+        "confidence": "HIGH",
+    }
+
+

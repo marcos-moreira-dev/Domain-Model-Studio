@@ -1,0 +1,91 @@
+/*
+ * Domain Model Studio — Barra de estado
+ * Mantiene estética desktop y permite desplazamiento horizontal cuando el
+ * mensaje o resumen del proyecto es demasiado largo para la ventana.
+ */
+.status-bar-scroll {
+    -fx-background-color: linear-gradient(to bottom, #ededed, #dcdcdc);
+    -fx-border-color: -dms-border-dark;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 0;
+}
+.status-bar-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.status-bar {
+    -fx-background-color: transparent;
+}
+.status-label {
+    -fx-text-fill: #333333;
+}
+
+.status-bar-shell {
+    -fx-background-color: linear-gradient(to bottom, #ededed, #dcdcdc);
+    -fx-border-color: -dms-border-dark;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 0;
+}
+.status-focus-mode-toggle {
+    -fx-padding: 5 10 5 10;
+    -fx-background-color: linear-gradient(to bottom, #ffffff, #e9edf2);
+    -fx-border-color: #aeb8c4;
+    -fx-border-width: 1;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-cursor: hand;
+}
+.status-focus-mode-toggle:hover {
+    -fx-background-color: linear-gradient(to bottom, #ffffff, #e2edf9);
+    -fx-border-color: -dms-accent-border;
+}
+.status-focus-mode-toggle:selected {
+    -fx-background-color: linear-gradient(to bottom, #dceeff, #c8e2fb);
+    -fx-border-color: #4e86bd;
+}
+.status-focus-mode-content {
+    -fx-alignment: center-left;
+}
+.status-focus-mode-icon {
+    -fx-min-width: 25;
+    -fx-pref-width: 25;
+    -fx-min-height: 25;
+    -fx-pref-height: 25;
+    -fx-background-color: rgba(62, 104, 150, 0.08);
+    -fx-background-radius: 4;
+}
+.status-focus-mode-glyph {
+    -fx-fill: transparent;
+    -fx-stroke: #365f88;
+    -fx-stroke-width: 1.8;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.status-focus-mode-toggle:selected .status-focus-mode-icon {
+    -fx-background-color: #2f6fa9;
+}
+.status-focus-mode-toggle:selected .status-focus-mode-glyph {
+    -fx-stroke: white;
+}
+.status-focus-mode-title {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #26384a;
+}
+.status-focus-mode-state {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-alignment: center;
+    -fx-padding: 2 6 2 6;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5b6570;
+    -fx-background-color: #f4f5f6;
+    -fx-border-color: #c6cbd1;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+.status-focus-mode-toggle:selected .status-focus-mode-state {
+    -fx-text-fill: white;
+    -fx-background-color: #2f6fa9;
+    -fx-border-color: #255d91;
+}

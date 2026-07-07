@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "id": "dms-default-semantic-support",
+    "revision": "2026.07.05.6",
+    "verifiedOn": "2026-07-05",
+    "description": "Cobertura semántica declarada contra capacidades realmente implementadas por DMS; no implica soporte total del framework."
+  },
+  "profiles": [
+    {
+      "technologyId": "java",
+      "displayName": "Java",
+      "language": "java",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "java-core"
+      ],
+      "cautionMessage": "",
+      "metadata": {
+        "scope": "language-core"
+      },
+      "capabilities": [
+        {
+          "id": "java-types",
+          "displayName": "Tipos Java",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Clases, interfaces, enums, records, herencia e implements.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "TYPE_DECLARATION"
+          ],
+          "limitations": []
+        },
+        {
+          "id": "java-members",
+          "displayName": "Miembros y firmas",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Campos, métodos, constructores, parámetros y retornos.",
+          "evidenceKinds": [
+            "FIELD_TYPE",
+            "CONSTRUCTOR_PARAMETER",
+            "METHOD_SIGNATURE"
+          ],
+          "limitations": []
+        },
+        {
+          "id": "java-modern-syntax",
+          "displayName": "Sintaxis Java moderna",
+          "supportLevel": "PARTIAL",
+          "supportedSemantics": "Records y sealed types según gates y certificación del mapper.",
+          "evidenceKinds": [
+            "LANGUAGE_AST"
+          ],
+          "limitations": [
+            "Las features futuras pueden degradarse aunque el JDK las parsee."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "spring-framework",
+      "displayName": "Spring Framework",
+      "language": "java",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "spring",
+        "spring-boot"
+      ],
+      "cautionMessage": "El soporte se limita a estereotipos core y endpoints web reconocidos; no equivale a soporte total de Spring.",
+      "metadata": {
+        "scope": "spring-core-and-web",
+        "versionGate": "not-yet-version-gated"
+      },
+      "capabilities": [
+        {
+          "id": "spring-stereotypes",
+          "displayName": "Estereotipos Spring",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Controller, RestController, Service, Repository y Component.",
+          "evidenceKinds": [
+            "ANNOTATION"
+          ],
+          "limitations": [
+            "La procedencia de importación Java aún no se certifica con la misma precisión que Angular."
+          ]
+        },
+        {
+          "id": "spring-web-endpoints",
+          "displayName": "Endpoints Spring Web",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "RequestMapping y mappings HTTP comunes.",
+          "evidenceKinds": [
+            "ANNOTATION",
+            "FRAMEWORK_API"
+          ],
+          "limitations": [
+            "No cubre todas las extensiones de routing de terceros."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "jpa",
+      "displayName": "JPA / Jakarta Persistence",
+      "language": "java",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "jakarta.persistence",
+        "javax.persistence"
+      ],
+      "cautionMessage": "Extensiones específicas de proveedores ORM no se consideran automáticamente JPA soportado.",
+      "metadata": {
+        "scope": "entity-relations",
+        "versionGate": "not-yet-version-gated"
+      },
+      "capabilities": [
+        {
+          "id": "jpa-relations",
+          "displayName": "Relaciones JPA",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "ManyToOne, OneToMany, OneToOne, ManyToMany y multiplicidades básicas.",
+          "evidenceKinds": [
+            "ANNOTATION"
+          ],
+          "limitations": [
+            "Vendor extensions no certificadas."
+          ]
+        },
+        {
+          "id": "jpa-ownership",
+          "displayName": "Ownership JPA",
+          "supportLevel": "PARTIAL",
+          "supportedSemantics": "mappedBy, orphanRemoval, cascade y optional relevantes al modelo.",
+          "evidenceKinds": [
+            "ANNOTATION"
+          ],
+          "limitations": [
+            "No se ejecuta metadata ORM ni bytecode enhancement."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "lombok",
+      "displayName": "Lombok",
+      "language": "java",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "org.projectlombok:lombok"
+      ],
+      "cautionMessage": "Los miembros generados se modelan como sintéticos y pueden ocultarse por defecto.",
+      "metadata": {
+        "scope": "generated-members",
+        "versionGate": "not-yet-version-gated"
+      },
+      "capabilities": [
+        {
+          "id": "lombok-generated-members",
+          "displayName": "Miembros generados Lombok",
+          "supportLevel": "PARTIAL",
+          "supportedSemantics": "Constructores y factories sintéticas para anotaciones conocidas.",
+          "evidenceKinds": [
+            "ANNOTATION"
+          ],
+          "limitations": [
+            "No se ejecuta el annotation processor de Lombok."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "typescript",
+      "displayName": "TypeScript",
+      "language": "typescript",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "typescript-core"
+      ],
+      "cautionMessage": "El fallback léxico cubre un subconjunto; el Compiler API aporta mayor fidelidad cuando está disponible.",
+      "metadata": {
+        "scope": "language-core"
+      },
+      "capabilities": [
+        {
+          "id": "ts-types",
+          "displayName": "Tipos TypeScript",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Clases, interfaces, aliases, extends, implements y genéricos estructurales.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "TYPE_DECLARATION"
+          ],
+          "limitations": []
+        },
+        {
+          "id": "ts-members",
+          "displayName": "Miembros y firmas TypeScript",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Propiedades, parameter properties, constructores, parámetros y retornos.",
+          "evidenceKinds": [
+            "FIELD_TYPE",
+            "CONSTRUCTOR_PARAMETER",
+            "METHOD_SIGNATURE"
+          ],
+          "limitations": []
+        }
+      ]
+    },
+    {
+      "technologyId": "python",
+      "displayName": "Python",
+      "language": "python",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "python-core"
+      ],
+      "cautionMessage": "El soporte actual cubre AST, typing, construcción estructural e inferencia de relaciones basada en evidencia explícita; la semántica de frameworks se amplía por plugins posteriores.",
+      "metadata": {
+        "scope": "language-core-ast-typing-relations-v1",
+        "engineProtocol": "1.0"
+      },
+      "capabilities": [
+        {
+          "id": "python-types",
+          "displayName": "Tipos Python",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Clases, clases anidadas, herencia múltiple, Protocol, ABC y enums reconocibles por bases AST.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "TYPE_DECLARATION"
+          ],
+          "limitations": [
+            "La resolución semántica de frameworks externos no se asume desde typing."
+          ]
+        },
+        {
+          "id": "python-members",
+          "displayName": "Miembros y métodos Python",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Atributos de clase, atributos self.* construidos en __init__, métodos, constructores, properties, staticmethod, classmethod, async y decoradores.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "METHOD_SIGNATURE",
+            "DECORATOR"
+          ],
+          "limitations": []
+        },
+        {
+          "id": "python-imports-spans",
+          "displayName": "Imports y ubicaciones Python",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Imports, aliases, imports relativos y source spans obtenidos del AST.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": []
+        },
+        {
+          "id": "python-typing-structure",
+          "displayName": "Typing estructural Python",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Optional, Union, uniones PEP 604, colecciones genéricas, argumentos de tipo, referencias adelantadas y TypeVar/Generic conservados sin ejecutar imports.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "TYPE_DECLARATION",
+            "METHOD_SIGNATURE"
+          ],
+          "limitations": [
+            "No se evalúan aliases dinámicos ni plugins de typing de terceros."
+          ]
+        },
+        {
+          "id": "python-structural-builders",
+          "displayName": "Construcción estructural Python",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Dataclasses, NamedTuple, type aliases y atributos de instancia construidos en __init__ mediante anotación, parámetro tipado o llamada constructora conservadora.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "FIELD_TYPE",
+            "CONSTRUCTOR_PARAMETER",
+            "DECORATOR"
+          ],
+          "limitations": [
+            "No se ejecutan decoradores, metaclases ni factories del proyecto."
+          ]
+        },
+        {
+          "id": "python-evidence-relations",
+          "displayName": "Relaciones Python basadas en evidencia",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Herencia AST, atributos tipados, parámetros de constructor, firmas de métodos y type aliases producen relaciones auditables con confianza, evidencia y política de visualización transversal.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "FIELD_TYPE",
+            "CONSTRUCTOR_PARAMETER",
+            "METHOD_SIGNATURE"
+          ],
+          "limitations": [
+            "Los nombres similares no crean relaciones. Las llamadas constructoras sin anotación no se promueven automáticamente a relaciones confirmadas."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "django-orm",
+      "displayName": "Django ORM",
+      "language": "python",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "django",
+        "django.db.models"
+      ],
+      "cautionMessage": "El soporte cubre modelos y campos ORM declarados explícitamente por APIs de django.db.models; managers, metaclases, campos de terceros y relaciones genéricas permanecen fuera del alcance certificado.",
+      "metadata": {
+        "scope": "django-orm-models-fields-relations-v1",
+        "requiresImportProvenance": "true"
+      },
+      "capabilities": [
+        {
+          "id": "django-model-types",
+          "displayName": "Modelos Django ORM",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Clases que heredan de django.db.models.Model con procedencia de importación demostrable, incluyendo herencia entre modelos y modelos abstractos mediante Meta.abstract.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "FRAMEWORK_API",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": [
+            "No se ejecutan metaclases, AppConfig ni registro de aplicaciones."
+          ]
+        },
+        {
+          "id": "django-relational-fields",
+          "displayName": "Relaciones Django ORM",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "ForeignKey, OneToOneField y ManyToManyField con objetivo explícito, nullability, related_name, through y on_delete conservados cuando están presentes.",
+          "evidenceKinds": [
+            "FRAMEWORK_API",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": [
+            "GenericForeignKey y relaciones creadas dinámicamente no se infieren como conectores confirmados."
+          ]
+        },
+        {
+          "id": "django-field-metadata",
+          "displayName": "Metadatos de campos Django",
+          "supportLevel": "PARTIAL",
+          "supportedSemantics": "Campos escalares conocidos de django.db.models se reconocen como miembros ORM y preservan opciones estructurales seleccionadas sin ejecutar descriptores.",
+          "evidenceKinds": [
+            "FRAMEWORK_API"
+          ],
+          "limitations": [
+            "No se proyectan automáticamente todos los tipos Python de campos ni campos personalizados de terceros."
+          ]
+        },
+        {
+          "id": "django-model-meta",
+          "displayName": "Meta de modelo Django",
+          "supportLevel": "PARTIAL",
+          "supportedSemantics": "Meta.abstract se reconoce desde asignaciones literales AST para marcar modelos abstractos.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "FRAMEWORK_API"
+          ],
+          "limitations": [
+            "Otras opciones Meta se conservan fuera del alcance estructural certificado inicial."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "angular-core",
+      "displayName": "Angular Core",
+      "language": "typescript",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "angular",
+        "@angular/core"
+      ],
+      "cautionMessage": "El soporte cubre decoradores core con procedencia confirmada; NgRx y librerías Angular externas no se interpretan automáticamente.",
+      "metadata": {
+        "scope": "angular-core-decorators",
+        "provenanceRequired": "true"
+      },
+      "capabilities": [
+        {
+          "id": "angular-core-decorators",
+          "displayName": "Decoradores Angular Core",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Component, Injectable, Directive, Pipe y NgModule importados desde @angular/core.",
+          "evidenceKinds": [
+            "DECORATOR",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": [
+            "No equivale a soporte total del runtime Angular."
+          ]
+        },
+        {
+          "id": "angular-constructor-di",
+          "displayName": "DI de constructor tipada",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Dependencias demostradas por parámetros TypeScript tipados.",
+          "evidenceKinds": [
+            "CONSTRUCTOR_PARAMETER"
+          ],
+          "limitations": [
+            "Tokens sin tipo no inventan clases."
+          ]
+        }
+      ]
+    },
+    {
+      "technologyId": "fastapi",
+      "displayName": "FastAPI",
+      "language": "python",
+      "supportLevel": "STRUCTURAL_SEMANTICS_SUPPORTED",
+      "aliases": [
+        "fastapi",
+        "fastapi.FastAPI",
+        "fastapi.APIRouter"
+      ],
+      "cautionMessage": "El soporte certifica endpoints declarados mediante instancias FastAPI/APIRouter demostradas por imports, llamadas constructoras AST y decoradores HTTP; no ejecuta include_router ni código dinámico.",
+      "metadata": {
+        "scope": "fastapi-http-endpoints-v1",
+        "requiresImportProvenance": "true"
+      },
+      "capabilities": [
+        {
+          "id": "fastapi-http-endpoints",
+          "displayName": "Endpoints HTTP FastAPI",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "get, post, put, delete, patch, options, head y api_route sobre instancias FastAPI/APIRouter con procedencia demostrable.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "DECORATOR",
+            "FRAMEWORK_API",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": [
+            "Decoradores dinámicos o fábricas no demostrables no se promueven a endpoints confirmados."
+          ]
+        },
+        {
+          "id": "fastapi-router-prefixes",
+          "displayName": "Prefijos APIRouter",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "prefix declarado literalmente en APIRouter se combina con la ruta del decorador.",
+          "evidenceKinds": [
+            "LANGUAGE_AST",
+            "FRAMEWORK_API",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": [
+            "Prefijos añadidos externamente por include_router no se ejecutan ni se inventan."
+          ]
+        },
+        {
+          "id": "cross-stack-http-evidence",
+          "displayName": "Evidencia HTTP cross-stack",
+          "supportLevel": "SUPPORTED",
+          "supportedSemantics": "Endpoints FastAPI se publican en el contrato neutral API_ENDPOINTS para inferencia TypeScript/Java-Python sin acoplar la política transversal al framework.",
+          "evidenceKinds": [
+            "FRAMEWORK_API",
+            "DECORATOR",
+            "IMPORT_OR_DEPENDENCY"
+          ],
+          "limitations": [
+            "La coincidencia de rutas sigue siendo conservadora y no interpreta routers construidos dinámicamente."
+          ]
+        }
+      ]
+    }
+  ]
+}

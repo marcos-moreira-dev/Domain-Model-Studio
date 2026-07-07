@@ -1,0 +1,131 @@
+def _multiplicity_unknown():
+    return {"lowerBound": "", "upperBound": "", "label": ""}
+
+
+def _multiplicity_one():
+    return {"lowerBound": "1", "upperBound": "1", "label": "1"}
+
+
+def _multiplicity_for_target(target):
+    if target.get("collectionLike"):
+        return {"lowerBound": "0", "upperBound": "*", "label": "0..*"}
+    if target.get("optionalLike"):
+        return {"lowerBound": "0", "upperBound": "1", "label": "0..1"}
+    return _multiplicity_unknown()
+
+
+def _append_relation(relations, source_type_id, target, kind, description, relative_path,
+                     source_span, pattern, member_name="", source_type="", confidence="HIGH",
+                     source_multiplicity=None, target_multiplicity=None, ownership_hint=""):
+    target_name = str(target.get("targetTypeName") or "").strip()
+    if not target_name:
+        return
+    line = int((source_span or {}).get("startLine") or 0)
+    relation_id = f"{source_type_id}#relation:{pattern}:{member_name}:{line}:{target_name}"
+    metadata = {
+        "language": "python",
+        "relationSourcePattern": pattern,
+        "relationSourceMember": member_name,
+        "relationSourceType": source_type,
+    }
+    if ownership_hint:
+        metadata["relationOwnershipHint"] = ownership_hint
+    relations.append({
+        "id": relation_id,
+        "sourceTypeId": source_type_id,
+        "targetTypeName": target_name,
+        "targetTypeRef": target.get("targetTypeRef") or _type_ref_from_text(target_name),
+        "kind": kind,
+        "description": description,
+        "relativePath": relative_path,
+        "metadata": metadata,
+        "sourceMultiplicity": source_multiplicity or _multiplicity_unknown(),
+        "targetMultiplicity": target_multiplicity or _multiplicity_unknown(),
+        "sourceSpan": source_span or {},
+        "confidence": confidence,
+    })
+
+
+def _field_relation_pattern(member):
+    metadata = member.get("metadata") or {}
+    if str(metadata.get("python.dataclassField") or "").lower() == "true":
+        return "dataclass-field"
+    if str(metadata.get("python.namedTupleField") or "").lower() == "true":
+        return "namedtuple-field"
+    if str(metadata.get("python.instanceAttribute") or "").lower() == "true":
+        return "instance-attribute-type"
+    return "class-attribute-type"
+
+
+def _field_relations(type_item, relations, excluded_names):
+    source_id = type_item["id"]
+    relative_path = type_item["relativePath"]
+    source_simple = type_item["simpleName"]
+    excluded = set(excluded_names or []) | {source_simple}
+    for member in type_item.get("members") or []:
+        if member.get("kind") != "FIELD":
+            continue
+        metadata = member.get("metadata") or {}
+        evidence = str(metadata.get("python.typeEvidence") or "annotation")
+        if evidence not in {"annotation", "parameter-annotation"}:
+            continue
+        type_ref = member.get("typeRef") or _type_ref_from_text(member.get("type") or "")
+        for target in _relation_targets(type_ref, excluded):
+            _append_relation(
+                relations, source_id, target, "ASSOCIATION",
+                f"Tipo de atributo Python declarado en {member.get('name') or '<field>'}.",
+                relative_path, member.get("sourceSpan") or {}, _field_relation_pattern(member),
+                str(member.get("name") or ""), str(member.get("type") or ""), "HIGH",
+                _multiplicity_one(), _multiplicity_for_target(target), "structural-reference")
+
+
+def _signature_relations(method, source_type_id, relative_path, relations, excluded_names):
+    excluded = set(excluded_names or [])
+    constructor = method.name == "__init__"
+    for parameter_name, annotation in _function_parameter_types(method).items():
+        if parameter_name in {"self", "cls"}:
+            continue
+        type_ref = _type_ref(annotation)
+        pattern = "constructor-parameter" if constructor else "method-parameter"
+        confidence = "HIGH" if constructor else "MEDIUM"
+        for target in _relation_targets(type_ref, excluded):
+            _append_relation(
+                relations, source_type_id, target, "DEPENDENCY",
+                f"Parámetro Python tipado en {method.name}.", relative_path, _span(method),
+                pattern, parameter_name, _annotation_text(annotation), confidence,
+                _multiplicity_unknown(), _multiplicity_unknown(), "runtime-use")
+    if not constructor and method.returns is not None:
+        type_ref = _type_ref(method.returns)
+        for target in _relation_targets(type_ref, excluded):
+            _append_relation(
+                relations, source_type_id, target, "DEPENDENCY",
+                f"Retorno Python tipado en {method.name}.", relative_path, _span(method),
+                "method-return", method.name, _annotation_text(method.returns), "MEDIUM",
+                _multiplicity_unknown(), _multiplicity_unknown(), "runtime-use")
+
+
+def _type_alias_relations(node, alias_item, relations, excluded_names):
+    value_node = None
+    if hasattr(ast, "TypeAlias") and isinstance(node, ast.TypeAlias):
+        value_node = node.value
+    elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        if _simple_name(_annotation_text(node.annotation)) == "TypeAlias":
+            value_node = node.value
+    if value_node is None:
+        return
+    type_ref = _type_ref(value_node)
+    local_type_parameters = {
+        value.strip()
+        for value in str((alias_item.get("metadata") or {}).get("python.typeParameters") or "").split(",")
+        if value.strip()
+    }
+    excluded = set(excluded_names or []) | local_type_parameters | {alias_item.get("simpleName") or ""}
+    for target in _relation_targets(type_ref, excluded):
+        _append_relation(
+            relations, alias_item["id"], target, "DEPENDENCY",
+            "Referencia estructural explícita dentro de un type alias Python.",
+            alias_item["relativePath"], alias_item.get("sourceSpan") or {}, "type-alias",
+            alias_item.get("simpleName") or "", _annotation_text(value_node), "HIGH",
+            _multiplicity_unknown(), _multiplicity_for_target(target), "type-definition")
+
+

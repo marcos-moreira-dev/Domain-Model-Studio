@@ -1,0 +1,5 @@
+{
+  "name": "orders-frontend",
+  "private": true,
+  "devDependencies": { "typescript": "5.8.3" }
+}
