@@ -16,8 +16,11 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Canvas
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasContentBoundsCalculator;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasDirtyState;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasDragPreviewPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasEmphasisPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasNodeEmphasis;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasElementIdCodec;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasLivePreviewPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRelationshipCreationPort;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasProjectStylePort;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionSupport;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionClipboardPort;
@@ -38,7 +41,9 @@ import java.util.Set;
  * <p>Traduce nodos/relaciones semánticas a primitivas visuales y delega la creación
  * por clic al ViewModel de Grafo libre.</p>
  */
-public final class FreeGraphCanvasAdapter implements InteractiveCanvasAdapter, CanvasConnectorLabelPort, CanvasProjectStylePort, CanvasBackgroundClickPort, CanvasDragPreviewPort, CanvasLivePreviewPort, CanvasSelectionClipboardPort {
+public final class FreeGraphCanvasAdapter implements InteractiveCanvasAdapter, CanvasConnectorLabelPort, CanvasProjectStylePort,
+        CanvasBackgroundClickPort, CanvasDragPreviewPort, CanvasLivePreviewPort, CanvasSelectionClipboardPort,
+        CanvasRelationshipCreationPort, CanvasEmphasisPort {
     private static final String NODE_PREFIX = "free-graph-node:";
     private static final String EDGE_PREFIX = "free-graph-edge:";
     private static final double EXPORT_PADDING = 96.0;
@@ -150,6 +155,11 @@ public final class FreeGraphCanvasAdapter implements InteractiveCanvasAdapter, C
         return viewModel.layoutForConnector(DiagramElementId.of(normalized));
     }
 
+    @Override public double opacityForNode(String id) { return viewModel.neighborhoodNodeOpacity(rawIdAfterPrefix(id, NODE_PREFIX)); }
+    @Override public double opacityForConnector(String id) { return viewModel.neighborhoodEdgeOpacity(rawIdAfterPrefix(id, EDGE_PREFIX)); }
+    @Override public CanvasNodeEmphasis emphasisForNode(String id) { return viewModel.neighborhoodNodeEmphasis(rawIdAfterPrefix(id, NODE_PREFIX)); }
+    @Override public String emphasisFingerprint() { return viewModel.neighborhoodFocusFingerprint(); }
+
     @Override
     public InteractiveCanvasSelection selection() {
         syncSelectionFromViewModel();
@@ -165,9 +175,29 @@ public final class FreeGraphCanvasAdapter implements InteractiveCanvasAdapter, C
         selectionSupport.selectNode(nodeLayoutId(nodeId), additive);
         rememberSelection();
         viewModel.selectNodeById(nodeId);
-        if (viewModel.handleNodeCanvasClick(nodeId)) {
+    }
+
+    @Override
+    public boolean relationshipCreationActive() {
+        return viewModel.activeCanvasTool() == FreeGraphCanvasTool.ADD_EDGE;
+    }
+
+    @Override
+    public boolean handleRelationshipNodeClick(String elementId) {
+        String nodeId = rawIdAfterPrefix(elementId, NODE_PREFIX);
+        if (nodeId.isBlank()) {
+            return false;
+        }
+        boolean consumed = viewModel.handleNodeCanvasClick(nodeId);
+        if (consumed && viewModel.pendingEdgeSourceNodeId().isBlank()) {
             markDirty();
         }
+        return consumed;
+    }
+
+    @Override
+    public void cancelRelationshipCreation() {
+        viewModel.cancelPendingEdgeCreation();
     }
 
     @Override
@@ -266,17 +296,9 @@ public final class FreeGraphCanvasAdapter implements InteractiveCanvasAdapter, C
     }
 
     private void moveSelectedNodesBy(double deltaX, double deltaY, boolean announce) {
-        List<NodeMoveTarget> targets = new ArrayList<>();
-        for (String visualNodeId : movableNodeIdsForCurrentGesture()) {
-            String rawNodeId = rawIdAfterPrefix(visualNodeId, NODE_PREFIX);
-            layoutForNode(visualNodeId).ifPresent(layout -> targets.add(new NodeMoveTarget(
-                    rawNodeId,
-                    layout.x() + deltaX,
-                    layout.y() + deltaY)));
-        }
-        for (NodeMoveTarget target : targets) {
-            viewModel.moveNodeTo(target.nodeId(), target.x(), target.y(), announce);
-        }
+        Set<DiagramElementId> layoutIds = movableNodeIdsForCurrentGesture().stream()
+                .map(DiagramElementId::of).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        viewModel.moveNodesBy(layoutIds, deltaX, deltaY);
         markDirty();
     }
 
@@ -439,9 +461,6 @@ public final class FreeGraphCanvasAdapter implements InteractiveCanvasAdapter, C
 
     private void rememberSelection() {
         viewModel.rememberCanvasSelection(selectionSupport.current());
-    }
-
-    private record NodeMoveTarget(String nodeId, double x, double y) {
     }
 
     private static String subtitleFor(FreeGraphNode node) {

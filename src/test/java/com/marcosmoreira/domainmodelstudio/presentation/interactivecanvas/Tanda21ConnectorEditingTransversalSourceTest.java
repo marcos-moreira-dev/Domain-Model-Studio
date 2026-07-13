@@ -28,8 +28,10 @@ class Tanda21ConnectorEditingTransversalSourceTest {
         String source = read("src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasConnectorGestureInstaller.java");
         assertTrue(source.contains("CanvasInteractiveTargetPolicy"),
                 "El gesto de relación debe respetar nodos, labels y handles existentes.");
-        assertTrue(source.contains("targetPolicy.isBackground(target) && targetPolicy.isBackground(picked)"),
-                "Solo debe operar cuando el evento no pertenece a un nodo u overlay interactivo.");
+        assertTrue(source.contains("blocksConnectorGesture(targetPolicy, event)"),
+                "Nodos, etiquetas y handles deben conservar prioridad sobre una relación subyacente.");
+        assertTrue(source.contains("isConnectorGestureTarget(targetPolicy, event)"),
+                "El fondo real y el fondo semántico de contenedores deben permitir seleccionar relaciones.");
         assertTrue(source.contains("CanvasConnectorGeometry.edgeToEdgePoints"),
                 "El hit test debe usar la trayectoria real con puntos intermedios.");
         assertTrue(source.contains("adapter.selectConnector(connector.id(), event.isShiftDown())"),

@@ -34,6 +34,31 @@
 .logical-business-graph-node-badge-selected {
     -fx-text-fill: white;
 }
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .logical-business-graph-node-body {
+    -fx-fill: -dms-accent;
+    -fx-stroke: derive(-dms-accent, -18%);
+    -fx-stroke-width: 2.25;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .logical-business-graph-node-title,
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .logical-business-graph-node-subtitle,
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .logical-business-graph-node-badge {
+    -fx-text-fill: white;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .logical-business-graph-node-body {
+    -fx-fill: #8b5cf6;
+    -fx-stroke: #6d28d9;
+    -fx-stroke-width: 2.1;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .logical-business-graph-node-title,
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .logical-business-graph-node-subtitle,
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .logical-business-graph-node-badge {
+    -fx-text-fill: white;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .logical-business-graph-node-badge {
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+    -fx-border-color: rgba(255, 255, 255, 0.75);
+}
+.logical-business-graph-neighborhood-focus { -fx-text-fill: -dms-text; }
 .logical-business-graph-node-badge-selected {
     -fx-background-color: transparent;
     -fx-border-color: white;

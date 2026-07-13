@@ -7,6 +7,8 @@ import com.marcosmoreira.domainmodelstudio.application.workspace.WorkspaceSuppor
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeDescriptor;
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutProgress;
 import com.marcosmoreira.domainmodelstudio.presentation.recent.RecentProjectEntry;
 import com.marcosmoreira.domainmodelstudio.presentation.recent.RecentProjectStore;
 import java.io.IOException;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.stage.FileChooser;
+import javafx.concurrent.Task;
 
 /**
  * Coordina la apertura de proyectos .dms desde el shell.
@@ -76,18 +79,44 @@ final class ProjectOpenCoordinator {
     }
 
     private void openProject(Path projectFile, boolean fromRecent) {
-        try {
-            DiagramProject project = applicationServices.openProjectUseCase().open(projectFile);
-            openLoadedProject(project, projectFile);
-            recentProjectsChanged.accept(recentProjectStore.record(projectFile));
-            shellState.updateStatus("Proyecto abierto en una pestaña nueva desde: "
-                    + projectFile.toAbsolutePath());
-        } catch (IOException | IllegalArgumentException exception) {
+        shellState.beginOperation("Abriendo proyecto…");
+        Task<DiagramProject> task = new Task<>() {
+            @Override
+            protected DiagramProject call() throws Exception {
+                updateMessage("Leyendo proyecto…");
+                DiagramProject opened = applicationServices.openProjectUseCase().open(projectFile);
+                updateMessage("Verificando layout visual…");
+                return VisualLayoutProgress.track(update -> {
+                    updateMessage(update.message());
+                    updateProgress(update.progress(), 1.0);
+                }, () -> new VisualLayoutService().ensureVisualLayout(opened));
+            }
+        };
+        task.messageProperty().addListener((observable, previous, current) ->
+                shellState.updateOperation(current, task.getProgress()));
+        task.progressProperty().addListener((observable, previous, current) ->
+                shellState.updateOperation(task.getMessage(), current.doubleValue()));
+        task.setOnSucceeded(event -> {
+            try {
+                openLoadedProject(task.getValue(), projectFile);
+                recentProjectsChanged.accept(recentProjectStore.record(projectFile));
+                shellState.completeOperation("Proyecto abierto en una pestaña nueva desde: "
+                        + projectFile.toAbsolutePath());
+            } catch (IllegalArgumentException exception) {
+                shellState.failOperation("No se pudo abrir el proyecto: " + exception.getMessage());
+            }
+        });
+        task.setOnFailed(event -> {
+            Throwable exception = task.getException();
             if (fromRecent && !Files.isRegularFile(projectFile)) {
                 recentProjectsChanged.accept(recentProjectStore.remove(projectFile));
             }
-            shellState.updateStatus("No se pudo abrir el proyecto: " + exception.getMessage());
-        }
+            shellState.failOperation("No se pudo abrir el proyecto: "
+                    + (exception == null ? "Error no especificado." : exception.getMessage()));
+        });
+        Thread worker = new Thread(task, "dms-project-open");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void openLoadedProject(DiagramProject project, Path projectFile) {

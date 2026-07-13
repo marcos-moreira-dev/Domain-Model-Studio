@@ -11,6 +11,7 @@ import java.util.Objects;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Tab;
@@ -29,6 +30,7 @@ final class LogicalBusinessGraphStructurePanel {
     private final ListView<LogicalBusinessGraphNode> nodeList = new ListView<>();
     private final ListView<LogicalBusinessGraphEdge> edgeList = new ListView<>();
     private final ListView<LogicalBusinessGraphIssue> issueList = new ListView<>();
+    private final CheckBox neighborhoodFocus = new CheckBox("Enfocar nodo seleccionado y adyacentes");
 
     LogicalBusinessGraphStructurePanel(LogicalBusinessGraphViewModel viewModel, Runnable refreshCanvas) {
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel");
@@ -79,7 +81,11 @@ final class LogicalBusinessGraphStructurePanel {
                 new Tab("Leyenda", legendView()),
                 new Tab("Validación", issueList)
         );
-        content.getChildren().addAll(hint, tabs);
+        neighborhoodFocus.setWrapText(true);
+        neighborhoodFocus.getStyleClass().add("logical-business-graph-neighborhood-focus");
+        neighborhoodFocus.setTooltip(new Tooltip("Resalta la vecindad directa del nodo activo y atenúa el resto del grafo."));
+        neighborhoodFocus.selectedProperty().addListener((observable, previous, current) -> refreshNeighborhoodFocus());
+        content.getChildren().addAll(hint, neighborhoodFocus, tabs);
         accordionTabs.refresh();
         return content;
     }
@@ -123,14 +129,16 @@ final class LogicalBusinessGraphStructurePanel {
             viewModel.selectEdgeById(current.id());
             refreshCanvas.run();
         });
-        viewModel.selectedNodeProperty().addListener((observable, previous, current) ->
+        viewModel.selectedNodeProperty().addListener((observable, previous, current) -> {
                 selectionSyncGuard.runGuarded(() -> {
                     if (current == null) {
                         nodeList.getSelectionModel().clearSelection();
                     } else if (!current.equals(nodeList.getSelectionModel().getSelectedItem())) {
                         nodeList.getSelectionModel().select(current);
                     }
-                }));
+                });
+                if (neighborhoodFocus.isSelected()) refreshNeighborhoodFocus();
+            });
         viewModel.selectedEdgeProperty().addListener((observable, previous, current) ->
                 selectionSyncGuard.runGuarded(() -> {
                     if (current == null) {
@@ -140,6 +148,11 @@ final class LogicalBusinessGraphStructurePanel {
                     }
                 }));
         viewModel.semanticIssues().addListener((javafx.collections.ListChangeListener<LogicalBusinessGraphIssue>) change -> issueList.refresh());
+    }
+
+    private void refreshNeighborhoodFocus() {
+        viewModel.updateNeighborhoodFocus(neighborhoodFocus.isSelected());
+        refreshCanvas.run();
     }
 
     private static VBox legendLine(String title, String detail) {

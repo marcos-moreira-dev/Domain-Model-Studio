@@ -12,6 +12,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.CanvasInit
 import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ViewportFitMode;
 import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ZoomableDiagramSurface;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSurfaceView;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRenderStatusReporter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasPngExporter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualCommentCanvasAdapter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualCommentRenderKit;
@@ -47,6 +48,8 @@ final class BehaviorDiagramCenter {
         this.sequenceRenderKit = new VisualCommentRenderKit(new SequenceRenderKit());
         this.behaviorSurfaceView = new InteractiveCanvasSurfaceView(behaviorAdapter, behaviorRenderKit, behaviorSurface);
         this.sequenceSurfaceView = new InteractiveCanvasSurfaceView(sequenceAdapter, sequenceRenderKit, sequenceSurface);
+        this.behaviorSurfaceView.onRenderMetricsChanged(new CanvasRenderStatusReporter(viewModel::reportRenderStatus));
+        this.sequenceSurfaceView.onRenderMetricsChanged(new CanvasRenderStatusReporter(viewModel::reportRenderStatus));
         build();
         bindViewModel();
         refreshAndFitIfNeeded();

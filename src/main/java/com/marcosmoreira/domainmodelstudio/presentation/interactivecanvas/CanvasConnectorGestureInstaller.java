@@ -34,6 +34,7 @@ final class CanvasConnectorGestureInstaller {
             ZoomableDiagramSurface surface,
             InteractiveCanvasAdapter adapter,
             DiagramInteractionProfile interactionProfile,
+            CanvasInteractionCapabilities interactionCapabilities,
             CanvasPointMapper canvasPointMapper,
             Supplier<InteractiveCanvasModel> modelSupplier,
             DiagramDrawingFacade drawingFacade,
@@ -42,6 +43,7 @@ final class CanvasConnectorGestureInstaller {
         Objects.requireNonNull(surface, "surface");
         Objects.requireNonNull(adapter, "adapter");
         Objects.requireNonNull(interactionProfile, "interactionProfile");
+        Objects.requireNonNull(interactionCapabilities, "interactionCapabilities");
         Objects.requireNonNull(canvasPointMapper, "canvasPointMapper");
         Objects.requireNonNull(modelSupplier, "modelSupplier");
         Objects.requireNonNull(refresh, "refresh");
@@ -50,7 +52,8 @@ final class CanvasConnectorGestureInstaller {
         CanvasInteractiveTargetPolicy targetPolicy = new CanvasInteractiveTargetPolicy(surface);
         ConnectorDragState dragState = new ConnectorDragState();
         root.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> handlePressed(
-                surface, adapter, interactionProfile, canvasPointMapper, modelSupplier, drawingFacade, refresh, targetPolicy, dragState, event));
+                surface, adapter, interactionProfile, interactionCapabilities, canvasPointMapper,
+                modelSupplier, drawingFacade, targetPolicy, dragState, event));
         root.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> handleDragged(
                 adapter, canvasPointMapper, refresh, dragState, event));
         root.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> handleReleased(
@@ -63,10 +66,10 @@ final class CanvasConnectorGestureInstaller {
             ZoomableDiagramSurface surface,
             InteractiveCanvasAdapter adapter,
             DiagramInteractionProfile interactionProfile,
+            CanvasInteractionCapabilities interactionCapabilities,
             CanvasPointMapper canvasPointMapper,
             Supplier<InteractiveCanvasModel> modelSupplier,
             DiagramDrawingFacade drawingFacade,
-            Runnable refresh,
             CanvasInteractiveTargetPolicy targetPolicy,
             ConnectorDragState dragState,
             MouseEvent event
@@ -74,8 +77,12 @@ final class CanvasConnectorGestureInstaller {
         if (!canHandleConnectorGesture(interactionProfile, event)) {
             return;
         }
-        boolean connectorMoveCandidate = adapter instanceof CanvasConnectorMovePort;
-        if (!isBackgroundTarget(targetPolicy, event) && !isConnectorVisualTarget(event) && !connectorMoveCandidate) {
+        if (blocksConnectorGesture(targetPolicy, event)) {
+            return;
+        }
+        boolean connectorMoveCandidate = interactionCapabilities.connectorMove();
+        if (!isConnectorGestureTarget(targetPolicy, event)
+                && !isConnectorVisualTarget(event) && !connectorMoveCandidate) {
             return;
         }
         Point2D canvasPoint = canvasPointMapper.toCanvasPoint(event.getSceneX(), event.getSceneY());
@@ -90,9 +97,9 @@ final class CanvasConnectorGestureInstaller {
                 dragState.connectorId = connector.id();
                 dragState.anchor = canvasPoint;
                 dragState.moved = false;
-            } else {
-                refresh.run();
             }
+            // No reconstruir durante press: el target puede ser el hitbox de un módulo.
+            // MOUSE_CLICKED consolida selección o doble clic sin perder ese target.
             event.consume();
         });
     }
@@ -151,7 +158,9 @@ final class CanvasConnectorGestureInstaller {
             CanvasInteractiveTargetPolicy targetPolicy,
             MouseEvent event
     ) {
-        if (!canHandleConnectorGesture(interactionProfile, event) || !isBackgroundTarget(targetPolicy, event)) {
+        if (!canHandleConnectorGesture(interactionProfile, event)
+                || blocksConnectorGesture(targetPolicy, event)
+                || !isConnectorGestureTarget(targetPolicy, event)) {
             return;
         }
         Point2D canvasPoint = canvasPointMapper.toCanvasPoint(event.getSceneX(), event.getSceneY());
@@ -172,10 +181,16 @@ final class CanvasConnectorGestureInstaller {
                 && (profile.supportsConnectorSelection() || profile.supportsBendPoints());
     }
 
-    private static boolean isBackgroundTarget(CanvasInteractiveTargetPolicy targetPolicy, MouseEvent event) {
+    private static boolean isConnectorGestureTarget(CanvasInteractiveTargetPolicy targetPolicy, MouseEvent event) {
         Object target = event.getTarget();
         Object picked = event.getPickResult() == null ? null : event.getPickResult().getIntersectedNode();
-        return targetPolicy.isBackground(target) && targetPolicy.isBackground(picked);
+        return targetPolicy.allowsConnectorGesture(target) && targetPolicy.allowsConnectorGesture(picked);
+    }
+
+    private static boolean blocksConnectorGesture(CanvasInteractiveTargetPolicy targetPolicy, MouseEvent event) {
+        Object target = event.getTarget();
+        Object picked = event.getPickResult() == null ? null : event.getPickResult().getIntersectedNode();
+        return targetPolicy.blocksConnectorGesture(target) || targetPolicy.blocksConnectorGesture(picked);
     }
 
     private static boolean isConnectorVisualTarget(MouseEvent event) {
@@ -187,6 +202,9 @@ final class CanvasConnectorGestureInstaller {
     private static boolean isConnectorVisualNode(Object value) {
         if (!(value instanceof javafx.scene.Node node)) {
             return false;
+        }
+        if (CanvasInteractionTargetMetadata.resolve(node, null) == CanvasInteractionTargetKind.CONNECTOR) {
+            return true;
         }
         javafx.scene.Node current = node;
         while (current != null) {

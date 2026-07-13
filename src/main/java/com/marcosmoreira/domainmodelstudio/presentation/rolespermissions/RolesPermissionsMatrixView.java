@@ -77,7 +77,14 @@ final class RolesPermissionsMatrixView {
             PermissionNode permission = viewModel.permissions().get(column);
             Label header = addMatrixCell(permission.displayName(), column + 1, 0, "roles-permissions-matrix-permission");
             header.setTooltip(new Tooltip(permission.description().isBlank() ? permission.id() : permission.description()));
-            header.setOnMouseClicked(event -> viewModel.selectedPermissionProperty().set(permission));
+            header.setOnMouseClicked(event -> {
+                viewModel.selectedRoleProperty().set(null);
+                viewModel.selectedAssignmentProperty().set(null);
+                viewModel.selectedPermissionProperty().set(permission);
+            });
+            if (permission.equals(viewModel.selectedPermissionProperty().get())) {
+                header.getStyleClass().add("roles-permissions-matrix-selected");
+            }
         }
     }
 
@@ -85,7 +92,11 @@ final class RolesPermissionsMatrixView {
         for (int row = 0; row < viewModel.roles().size(); row++) {
             RoleNode role = viewModel.roles().get(row);
             Label roleCell = addMatrixCell(role.displayName(), 0, row + 1, "roles-permissions-matrix-role");
-            roleCell.setOnMouseClicked(event -> viewModel.selectedRoleProperty().set(role));
+            roleCell.setOnMouseClicked(event -> {
+                viewModel.selectedPermissionProperty().set(null);
+                viewModel.selectedAssignmentProperty().set(null);
+                viewModel.selectedRoleProperty().set(role);
+            });
             if (role.equals(viewModel.selectedRoleProperty().get())) {
                 roleCell.getStyleClass().add("roles-permissions-matrix-selected");
             }
@@ -103,8 +114,11 @@ final class RolesPermissionsMatrixView {
             cell.setOnMouseClicked(event -> {
                 viewModel.selectedRoleProperty().set(role);
                 viewModel.selectedPermissionProperty().set(permission);
-                assignment.ifPresent(value -> viewModel.selectedAssignmentProperty().set(value));
+                viewModel.selectedAssignmentProperty().set(assignment.orElse(null));
             });
+            if (assignment.isPresent() && assignment.get().equals(viewModel.selectedAssignmentProperty().get())) {
+                cell.getStyleClass().add("roles-permissions-matrix-selected");
+            }
         }
     }
 

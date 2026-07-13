@@ -14,6 +14,8 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Canvas
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasContentBoundsCalculator;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasDirtyState;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasElementIdCodec;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasEmphasisPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasNodeEmphasis;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasProjectStylePort;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionClipboardPort;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionSupport;
@@ -38,7 +40,7 @@ import java.util.Set;
  *
  * <p>El adaptador no convierte el Grafo lógico en grafo libre: reutiliza infraestructura de canvas. El documento semántico sigue siendo {@code LogicalBusinessGraphDocument}.</p>
  */
-public final class LogicalBusinessGraphCanvasAdapter implements InteractiveCanvasAdapter, CanvasProjectStylePort, CanvasSelectionClipboardPort {
+public final class LogicalBusinessGraphCanvasAdapter implements InteractiveCanvasAdapter, CanvasProjectStylePort, CanvasSelectionClipboardPort, CanvasEmphasisPort {
 
     private static final String NODE_PREFIX = "logical-business-graph-node:";
     private static final String EDGE_PREFIX = "logical-business-graph-edge:";
@@ -121,6 +123,11 @@ public final class LogicalBusinessGraphCanvasAdapter implements InteractiveCanva
         }
         return viewModel.layoutForConnector(DiagramElementId.of(normalized));
     }
+
+    @Override public double opacityForNode(String id) { return viewModel.neighborhoodNodeOpacity(rawIdAfterPrefix(id, NODE_PREFIX)); }
+    @Override public double opacityForConnector(String id) { return viewModel.neighborhoodEdgeOpacity(rawIdAfterPrefix(id, EDGE_PREFIX)); }
+    @Override public CanvasNodeEmphasis emphasisForNode(String id) { return viewModel.neighborhoodNodeEmphasis(rawIdAfterPrefix(id, NODE_PREFIX)); }
+    @Override public String emphasisFingerprint() { return viewModel.neighborhoodFocusFingerprint(); }
 
     @Override
     public InteractiveCanvasSelection selection() {
@@ -219,21 +226,27 @@ public final class LogicalBusinessGraphCanvasAdapter implements InteractiveCanva
 
     @Override
     public void moveSelectedNodesBy(double deltaX, double deltaY) {
-        for (String visualNodeId : selectionSupport.current().selectedNodeIds()) {
-            String code = rawIdAfterPrefix(visualNodeId, NODE_PREFIX).toUpperCase();
-            layoutForNode(visualNodeId).ifPresent(layout -> viewModel.moveNodeTo(code, layout.x() + deltaX, layout.y() + deltaY));
-        }
+        Set<DiagramElementId> layoutIds = selectionSupport.current().selectedNodeIds().stream()
+                .map(DiagramElementId::of)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        viewModel.moveNodesBy(layoutIds, deltaX, deltaY);
         markDirty();
     }
 
     @Override
     public void addBendPoint(String connectorId, double x, double y) {
-        // Los puntos intermedios editables quedan para la tanda de propiedades/exportación avanzada.
+        String normalized = normalize(connectorId);
+        if (!normalized.startsWith(EDGE_PREFIX)) return;
+        viewModel.addConnectorBendPoint(DiagramElementId.of(normalized), x, y)
+                .ifPresent(index -> bendPointSupport.markEditedBendPoint(normalized, index));
     }
 
     @Override
     public void moveBendPoint(String connectorId, int index, double x, double y) {
-        // No-op intencional.
+        String normalized = normalize(connectorId);
+        if (!normalized.startsWith(EDGE_PREFIX)) return;
+        viewModel.moveConnectorBendPointTo(DiagramElementId.of(normalized), index, x, y);
+        bendPointSupport.markEditedBendPoint(normalized, index);
     }
 
     @Override
@@ -243,12 +256,16 @@ public final class LogicalBusinessGraphCanvasAdapter implements InteractiveCanva
 
     @Override
     public void removeSelectedBendPoint() {
+        Optional<SelectedBendPoint> selected = selectionSupport.current().selectedBendPoint();
+        if (selected.isEmpty()) return;
+        SelectedBendPoint point = selected.get();
+        viewModel.removeConnectorBendPoint(DiagramElementId.of(point.connectorId()), point.index());
         bendPointSupport.clearAfterRemoval();
     }
 
     @Override
     public boolean supportsBendPoints() {
-        return false;
+        return true;
     }
 
     @Override

@@ -9,6 +9,8 @@ final class CanvasRenderMetricsTracker {
     private int fullConnectorCount;
     private int materializedNodeCount;
     private int materializedConnectorCount;
+    private int processedNodeCount;
+    private int processedConnectorCount;
     private int queuedElementCount;
     private int reusedNodeCount;
     private CanvasVirtualizationLevelOfDetail level = CanvasVirtualizationLevelOfDetail.BALANCED;
@@ -22,15 +24,22 @@ final class CanvasRenderMetricsTracker {
         materializedNodeCount = plan.nodes().size();
         materializedConnectorCount = plan.connectors().size();
         queuedElementCount = Math.max(0, queuedElements);
+        processedNodeCount = 0;
+        processedConnectorCount = 0;
         reusedNodeCount = 0;
         level = plan.levelOfDetail();
     }
 
-    void recordPulse(long elapsedNanos, int processedElements, int reusedNodes) {
+    void recordPulse(long elapsedNanos, int processedNodes, int processedConnectors, int reusedNodes) {
         pulseCount++;
         lastPulseMillis = Math.max(0L, elapsedNanos) / 1_000_000.0;
         maxPulseMillis = Math.max(maxPulseMillis, lastPulseMillis);
-        queuedElementCount = Math.max(0, queuedElementCount - Math.max(0, processedElements));
+        processedNodeCount = Math.min(materializedNodeCount,
+                processedNodeCount + Math.max(0, processedNodes));
+        processedConnectorCount = Math.min(materializedConnectorCount,
+                processedConnectorCount + Math.max(0, processedConnectors));
+        queuedElementCount = Math.max(0, queuedElementCount
+                - Math.max(0, processedNodes) - Math.max(0, processedConnectors));
         reusedNodeCount += Math.max(0, reusedNodes);
     }
 
@@ -43,6 +52,8 @@ final class CanvasRenderMetricsTracker {
                 fullConnectorCount,
                 materializedNodeCount,
                 materializedConnectorCount,
+                processedNodeCount,
+                processedConnectorCount,
                 queuedElementCount,
                 reusedNodeCount,
                 level);

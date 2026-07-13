@@ -10,7 +10,7 @@ public final class UmlClassContainerLayoutSupport {
 
     private static final ContainerPadding MODULE_PADDING = ContainerPadding.of(48.0, 96.0, 52.0, 52.0);
     private final ContainerAutoExpansionPolicy containerPolicy = new ContainerAutoExpansionPolicy();
-
+    private final UmlClassContainerExpansionGuard expansionGuard = new UmlClassContainerExpansionGuard();
 
     /** Ajusta todos los módulos UML para envolver sus clases visibles con margen consistente. */
     public DiagramProject fitAllModules(DiagramProject project, List<UmlClassNode> classes) {
@@ -45,16 +45,18 @@ public final class UmlClassContainerLayoutSupport {
 
     public DiagramProject expandModule(DiagramProject project, String moduleId, List<UmlClassNode> classes) {
         String normalizedModuleId = normalize(moduleId);
-        if (normalizedModuleId.isBlank()) {
+        if (normalizedModuleId.isBlank() || classes == null) {
             return project;
         }
+        List<com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId> childIds = classes.stream()
+                .filter(node -> node.moduleId().equals(normalizedModuleId))
+                .map(node -> VisualElementLayoutIds.umlClass(node.id()))
+                .toList();
+        if (!expansionGuard.permits(project.layouts().activeLayout(), childIds)) return project;
         return containerPolicy.fitContainerToChildren(
                 project,
                 VisualElementLayoutIds.umlModule(normalizedModuleId),
-                classes.stream()
-                        .filter(node -> node.moduleId().equals(normalizedModuleId))
-                        .map(node -> VisualElementLayoutIds.umlClass(node.id()))
-                        .toList(),
+                childIds,
                 MODULE_PADDING,
                 320.0,
                 210.0);

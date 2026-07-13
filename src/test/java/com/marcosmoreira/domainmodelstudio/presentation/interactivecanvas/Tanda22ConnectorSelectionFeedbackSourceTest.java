@@ -21,13 +21,13 @@ class Tanda22ConnectorSelectionFeedbackSourceTest {
     }
 
     @Test
-    void selectingConnectorHighlightsEveryIntermediateBendPoint() throws IOException {
+    void selectingConnectorShowsEveryPointButHighlightsOnlyTheActiveOne() throws IOException {
         String source = read("src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasBendPointHandleRenderer.java");
 
-        assertTrue(source.contains("connectorOrPointSelected(connectorId, index, model)"),
-                "Los puntos intermedios deben responder a selección del conector o del punto individual.");
-        assertTrue(source.contains("model.selection().isConnectorSelected(connectorId)"),
-                "Al seleccionar una relación deben resaltarse todos sus puntos intermedios editables.");
+        assertTrue(source.contains("pointSelected(connectorId, index, model)"),
+                "Solo el punto individual activo debe usar el estilo seleccionado.");
+        assertTrue(source.contains("model.selection().isConnectorSelected(connector.id())"),
+                "Seleccionar una relación debe hacer visibles todos sus puntos intermedios editables.");
     }
 
     @Test

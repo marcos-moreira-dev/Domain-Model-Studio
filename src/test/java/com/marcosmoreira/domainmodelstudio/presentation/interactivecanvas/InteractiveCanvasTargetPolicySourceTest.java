@@ -16,6 +16,9 @@ class InteractiveCanvasTargetPolicySourceTest {
     private static final Path NODE_INTERACTION = Path.of(
             "src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasNodeInteractionCoordinator.java"
     );
+    private static final Path NODE_FACTORY = Path.of(
+            "src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasNodeViewFactory.java"
+    );
 
     @Test
     void labelsInsideRenderedNodesShouldNotBeTreatedAsBackground() throws IOException {
@@ -28,9 +31,12 @@ class InteractiveCanvasTargetPolicySourceTest {
     @Test
     void renderedNodesShouldCaptureMouseEventsAcrossTheirWholeBounds() throws IOException {
         String nodeInteraction = Files.readString(NODE_INTERACTION, StandardCharsets.UTF_8);
+        String nodeFactory = Files.readString(NODE_FACTORY, StandardCharsets.UTF_8);
 
-        assertTrue(nodeInteraction.contains("setPickOnBounds(true)"),
-                "Toda la caja UML debe responder al clic, no solo sus labels internos.");
+        assertTrue(nodeFactory.contains("root.setPickOnBounds(true)"),
+                "Las tarjetas rectangulares deben responder en toda su caja.");
+        assertTrue(nodeFactory.contains("root.setPickOnBounds(false)"),
+                "Los símbolos no rectangulares deben conservar picking ajustado a su geometría.");
         assertTrue(nodeInteraction.contains("addEventFilter(MouseEvent.MOUSE_PRESSED"),
                 "El nodo renderizado debe capturar el clic antes de handlers internos que puedan interferir.");
     }

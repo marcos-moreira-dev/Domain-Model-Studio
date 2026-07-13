@@ -9,6 +9,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -50,9 +51,29 @@ public final class StatusBarView {
         configureScroller();
         buildContent();
         root.setCenter(scroller);
+        root.setRight(buildRightArea());
+    }
+
+    private HBox buildRightArea() {
+        Label operationLabel = new Label();
+        operationLabel.getStyleClass().add("status-operation-label");
+        operationLabel.textProperty().bind(viewModel.operationMessageProperty());
+
+        ProgressBar progress = new ProgressBar();
+        progress.getStyleClass().add("status-operation-progress");
+        progress.progressProperty().bind(viewModel.operationProgressProperty());
+
+        HBox operation = new HBox(7, operationLabel, progress);
+        operation.getStyleClass().add("status-operation-box");
+        operation.visibleProperty().bind(viewModel.operationRunningProperty());
+        operation.managedProperty().bind(viewModel.operationRunningProperty());
+
+        HBox right = new HBox(4, operation);
+        right.getStyleClass().add("status-right-area");
         if (focusModeActive != null) {
-            root.setRight(buildFocusModeButton());
+            right.getChildren().add(buildFocusModeButton());
         }
+        return right;
     }
 
     private void configureScroller() {
@@ -121,7 +142,6 @@ public final class StatusBarView {
             updateFocusModeVisualState(button, state, current);
         });
         button.setOnAction(event -> focusModeToggle.run());
-        BorderPane.setMargin(button, new Insets(3, 6, 3, 6));
         return button;
     }
 

@@ -2,6 +2,10 @@ package com.marcosmoreira.domainmodelstudio.presentation.statusbar;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 
 /** Estado informativo inferior de la aplicación. */
 public final class StatusBarViewModel {
@@ -14,6 +18,9 @@ public final class StatusBarViewModel {
     private final StringProperty zoom = new SimpleStringProperty("100%");
     private final StringProperty elementCount = new SimpleStringProperty("Sin proyecto abierto");
     private final StringProperty saveState = new SimpleStringProperty("Sin proyecto");
+    private final BooleanProperty operationRunning = new SimpleBooleanProperty(false);
+    private final DoubleProperty operationProgress = new SimpleDoubleProperty(-1.0);
+    private final StringProperty operationMessage = new SimpleStringProperty("Procesando…");
 
     public StringProperty messageProperty() {
         return message;
@@ -39,6 +46,48 @@ public final class StatusBarViewModel {
         return saveState;
     }
 
+    public BooleanProperty operationRunningProperty() {
+        return operationRunning;
+    }
+
+    public DoubleProperty operationProgressProperty() {
+        return operationProgress;
+    }
+
+    public StringProperty operationMessageProperty() {
+        return operationMessage;
+    }
+
+    public void beginOperation(String message) {
+        operationMessage.set(normalizeOperationMessage(message));
+        operationProgress.set(-1.0);
+        operationRunning.set(true);
+        setMessage(operationMessage.get());
+    }
+
+    public void updateOperation(String message, double progress) {
+        operationMessage.set(normalizeOperationMessage(message));
+        operationProgress.set(Double.isFinite(progress)
+                ? Math.max(0.0, Math.min(1.0, progress))
+                : -1.0);
+        operationRunning.set(true);
+        setMessage(operationMessage.get());
+    }
+
+    public void completeOperation(String message) {
+        operationRunning.set(false);
+        operationProgress.set(1.0);
+        if (message != null && !message.isBlank()) {
+            setMessage(message);
+        }
+    }
+
+    public void failOperation(String message) {
+        operationRunning.set(false);
+        operationProgress.set(0.0);
+        setMessage(message == null || message.isBlank() ? "La operación no pudo completarse." : message);
+    }
+
     public void setMessage(String message) {
         this.message.set(message == null || message.isBlank() ? "Listo." : message.trim());
     }
@@ -61,5 +110,9 @@ public final class StatusBarViewModel {
 
     public void setElementCount(String elementCount) {
         this.elementCount.set(elementCount == null || elementCount.isBlank() ? "Sin proyecto abierto" : elementCount.trim());
+    }
+
+    private String normalizeOperationMessage(String message) {
+        return message == null || message.isBlank() ? "Procesando…" : message.trim();
     }
 }

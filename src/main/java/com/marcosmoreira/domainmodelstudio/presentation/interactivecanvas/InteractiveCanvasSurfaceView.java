@@ -29,6 +29,7 @@ public final class InteractiveCanvasSurfaceView {
     private final InteractiveCanvasRenderKit renderKit;
     private final DiagramDrawingFacade drawingFacade;
     private final DiagramInteractionProfile interactionProfile;
+    private final CanvasInteractionCapabilities interactionCapabilities;
     private final boolean endpointDraggingEnabled;
     private final ZoomableDiagramSurface surface;
     private final CanvasLayeringPolicy layeringPolicy = CanvasLayeringPolicy.standard();
@@ -47,8 +48,7 @@ public final class InteractiveCanvasSurfaceView {
     private InteractiveCanvasModel currentModel = new InteractiveCanvasModel(List.of(), List.of(), InteractiveCanvasSelection.empty());
     private Point2D connectorDragAnchor;
     private String connectorDragId;
-    private long renderSequence;
-    private Consumer<CanvasRenderMetricsSnapshot> renderMetricsListener = ignored -> { };
+    private long renderSequence; private Consumer<CanvasRenderMetricsSnapshot> renderMetricsListener = ignored -> { };
     public InteractiveCanvasSurfaceView(InteractiveCanvasAdapter adapter) {
         this(adapter, new DefaultInteractiveCanvasRenderKit(), new ZoomableDiagramSurface());
     }
@@ -74,6 +74,7 @@ public final class InteractiveCanvasSurfaceView {
         this.renderKit = Objects.requireNonNull(renderKit, "El render kit no puede ser null");
         this.surface = Objects.requireNonNull(surface, "La superficie no puede ser null");
         this.interactionProfile = Objects.requireNonNull(interactionProfile, "El perfil de interacción no puede ser null");
+        this.interactionCapabilities = CanvasInteractionCapabilityResolver.resolve(this.adapter, this.interactionProfile);
         this.endpointDraggingEnabled = CanvasEndpointInteractionPolicy.isEndpointDraggingEnabled(this.interactionProfile, this.adapter);
         this.drawingFacade = DiagramDrawingFacade.defaults();
         this.renderFailureHandler = new CanvasRenderFailureHandler(adapter, surface, () -> renderSequence++);
@@ -99,19 +100,20 @@ public final class InteractiveCanvasSurfaceView {
                 drawingFacade,
                 connectorVisualRegistry
         );
+        CanvasNodeDragGhostLayer nodeDragGhostLayer = new CanvasNodeDragGhostLayer(adapter, surface.layers().livePreviewLayer());
         this.nodeInteractionCoordinator = new CanvasNodeInteractionCoordinator(
                 adapter,
                 interactionProfile,
+                interactionCapabilities,
                 surface,
                 nodeDragController,
                 nodeVisualRegistry,
-                connectorPreviewLayer,
+                connectorPreviewLayer, nodeDragGhostLayer,
                 connectorVisualRegistry,
                 drawingFacade,
                 this::canvasPoint,
                 this::refreshPreservingViewport
-        );
-        this.connectorLabelOverlayRenderer = new CanvasConnectorLabelOverlayRenderer(
+        ); this.connectorLabelOverlayRenderer = new CanvasConnectorLabelOverlayRenderer(
                 adapter,
                 interactionProfile,
                 drawingFacade,
@@ -133,9 +135,9 @@ public final class InteractiveCanvasSurfaceView {
         this.renderCoordinator = new InteractiveCanvasRenderCoordinator(
                 this, adapter, surface, layeringPolicy, nodeVisualRegistry, connectorVisualRegistry,
                 selectionRectangle, renderFailureHandler);
-        this.viewportVirtualizationSupport = new CanvasViewportVirtualizationSupport(
-                adapter, surface, renderCoordinator::refreshViewportOnly);
+        this.viewportVirtualizationSupport = new CanvasViewportVirtualizationSupport(adapter, interactionCapabilities, surface, renderCoordinator::refreshViewportOnly);
         CanvasSelectionOverlayConfigurer.configure(selectionRectangle);
+        CanvasDragAutoScroller.install(surface);
         installKeyboardShortcuts();
         installGlobalConnectorMoveGesture();
         installConnectorEditingGestures();
@@ -173,17 +175,15 @@ public final class InteractiveCanvasSurfaceView {
     private void refreshInternal(boolean preserveViewport) {
         renderCoordinator.refresh(preserveViewport);
     }
-
     CanvasBounds visibleCanvasBounds() { return viewportVirtualizationSupport.visibleCanvasBounds(); }
-
     void publishRenderMetrics(CanvasRenderMetricsSnapshot snapshot) {
         renderMetricsListener.accept(snapshot == null ? CanvasRenderMetricsSnapshot.empty() : snapshot);
     }
-
     long nextRenderSequence() { return ++renderSequence; }
     long currentRenderSequence() { return renderSequence; }
     void acceptCurrentModel(InteractiveCanvasModel model) { currentModel = model; }
     void configureConnectorLayerHitTestingForRender() { configureConnectorLayerHitTesting(); }
+    void beginConnectorLabelRenderPass(InteractiveCanvasModel model) { connectorLabelOverlayRenderer.beginRenderPass(model); }
     void addRenderedConnectorForRender(InteractiveCanvasConnector connector, InteractiveCanvasModel model,
                                        List<Node> connectorNodes, List<Node> overlays) {
         addRenderedConnector(connector, model, connectorNodes, overlays);
@@ -199,24 +199,32 @@ public final class InteractiveCanvasSurfaceView {
             List<Node> overlays
     ) {
         connectorNodes.add(renderConnector(connector, model));
+        if (surface.zoomFactor() < 0.70) {
+            return;
+        }
         Node moveOverlay = renderConnectorMoveOverlay(connector, model);
         if (moveOverlay != null) {
             overlays.add(moveOverlay);
         }
         Node label = renderConnectorLabel(connector, model);
         if (label != null) {
-            overlays.add(label);
+            connectorNodes.add(label);
         }
         overlays.addAll(renderBendPointHandles(connector, model));
     }
     private Node renderConnector(InteractiveCanvasConnector connector, InteractiveCanvasModel model) {
+        if (surface.zoomFactor() < 0.55) {
+            return CanvasInteractionTargetMetadata.mark(CanvasOverviewConnectorRenderer.render(connector, model, drawingFacade), CanvasInteractionTargetKind.CONNECTOR);
+        }
         Node rendered = renderKit.renderConnector(
                 connector,
                 adapter,
                 model.selection().isConnectorSelected(connector.id()),
                 drawingFacade
         );
+        CanvasInteractionTargetMetadata.mark(rendered, CanvasInteractionTargetKind.CONNECTOR);
         explicitStyleFor(connector.id()).ifPresent(style -> CanvasStyleApplier.applyConnectorStyle(rendered, style));
+        if (adapter instanceof CanvasEmphasisPort emphasisPort) rendered.setOpacity(emphasisPort.opacityForConnector(connector.id()));
         if (model.selection().isConnectorSelected(connector.id())) {
             CanvasConnectorSelectionVisualSupport.apply(rendered);
         }
@@ -284,9 +292,7 @@ public final class InteractiveCanvasSurfaceView {
         if (route.size() < 2) {
             return null;
         }
-        /*
-         * UML Secuencia necesita una zona de agarre REAL por fila temporal.
-         *
+        /* UML Secuencia necesita una zona de agarre REAL por fila temporal.
          * Las líneas visibles viven en connectorLayer, pero las lifelines y los
          * fragmentos pueden quedar encima y robar el click. Un Polyline grueso
          * transparente tampoco es fiable en todos los skins/event targets de
@@ -381,27 +387,24 @@ public final class InteractiveCanvasSurfaceView {
         }
     }
     private void installGlobalConnectorMoveGesture() {
-        CanvasGlobalConnectorMoveGestureInstaller.install(
-                surface, adapter, drawingFacade, this::canvasPoint, () -> currentModel,
+        CanvasGlobalConnectorMoveGestureInstaller.install(surface, adapter, interactionCapabilities, drawingFacade, this::canvasPoint, () -> currentModel,
                 this::applyLiveConnectorMove, this::refreshPreservingViewport);
     }
-    private boolean connectorLineHitTestingEnabled() {
-        return adapter instanceof CanvasConnectorHitTestPort hitTestPort
-                && hitTestPort.connectorLineHitTestingEnabled();
-    }
+    private boolean connectorLineHitTestingEnabled() { return interactionCapabilities.connectorPickMode() == CanvasInteractionCapabilities.ConnectorPickMode.DIRECT_LINE; }
     private void configureConnectorLayerHitTesting() { surface.layers().connectorLayer().setMouseTransparent(!connectorLineHitTestingEnabled()); }
     private Node renderConnectorLabel(InteractiveCanvasConnector connector, InteractiveCanvasModel model) { return connectorLabelOverlayRenderer.renderLabel(connector, model); }
     private List<Node> renderBendPointHandles(InteractiveCanvasConnector connector, InteractiveCanvasModel model) { return bendPointHandleRenderer.renderBendPointHandles(connector, model); }
     private List<Node> renderResizeHandles(InteractiveCanvasModel model) { return resizeHandleLayer.renderHandles(model); }
     private Node renderNode(InteractiveCanvasNode node, NodeLayout layout, InteractiveCanvasModel model) {
-        Node rendered = renderKit.renderNode(
-                node,
-                CanvasBounds.from(layout),
-                CanvasSelectionProjection.isNodeSelectedOrEndpointOfSelectedConnector(model, node.id()),
-                drawingFacade
-        );
+        Node rendered = renderKit.renderNode(node, CanvasBounds.from(layout),
+                CanvasSelectionProjection.isNodeSelectedOrEndpointOfSelectedConnector(model, node.id()), drawingFacade);
         nodeVisualRegistry.register(node.id(), rendered);
         explicitStyleFor(node.id()).ifPresent(style -> CanvasStyleApplier.applyNodeStyle(rendered, style));
+        if (adapter instanceof CanvasEmphasisPort emphasisPort) {
+            rendered.setOpacity(emphasisPort.opacityForNode(node.id()));
+            CanvasNodeEmphasis emphasis = emphasisPort.emphasisForNode(node.id());
+            if (emphasis != null && !emphasis.styleClass().isBlank()) rendered.getStyleClass().add(emphasis.styleClass());
+        }
         nodeInteractionCoordinator.install(node, rendered);
         return rendered;
     }
@@ -419,6 +422,7 @@ public final class InteractiveCanvasSurfaceView {
                 surface,
                 adapter,
                 interactionProfile,
+                interactionCapabilities,
                 this::canvasPoint,
                 () -> currentModel,
                 drawingFacade,

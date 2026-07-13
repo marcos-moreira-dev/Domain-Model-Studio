@@ -186,6 +186,22 @@ public final class MainShellState {
         statusBarViewModel.setMessage(message);
     }
 
+    public void beginOperation(String message) {
+        statusBarViewModel.beginOperation(message);
+    }
+
+    public void updateOperation(String message, double progress) {
+        statusBarViewModel.updateOperation(message, progress);
+    }
+
+    public void completeOperation(String message) {
+        statusBarViewModel.completeOperation(message);
+    }
+
+    public void failOperation(String message) {
+        statusBarViewModel.failOperation(message);
+    }
+
     public void showNoProjectState() {
         placeholderWorkspace.set(null);
         projectOpen.set(false);

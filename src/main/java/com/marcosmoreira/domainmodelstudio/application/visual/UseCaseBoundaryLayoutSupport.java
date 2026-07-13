@@ -8,6 +8,7 @@ import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
 import java.util.List;
 import java.util.Objects;
+import java.util.Comparator;
 
 /** Contención visual mínima para el límite del sistema en UML Casos de uso. */
 public final class UseCaseBoundaryLayoutSupport {
@@ -35,8 +36,10 @@ public final class UseCaseBoundaryLayoutSupport {
         if (movedNode.kind() == BehaviorNodeKind.SYSTEM_BOUNDARY) {
             return moveBoundaryWithContainedUseCases(project, movedNode.id(), x, y, nodes);
         }
+        BoundaryMembership membership = movedNode.kind() == BehaviorNodeKind.USE_CASE
+                ? boundaryMembership(project, movedNode, nodes) : null;
         DiagramProject moved = visualLayoutService.moveNodeTo(project, VisualElementLayoutIds.behaviorNode(nodeId), x, y);
-        return movedNode.kind() == BehaviorNodeKind.USE_CASE ? expandBoundaries(moved, nodes) : moved;
+        return membership == null ? moved : fitBoundary(moved, membership);
     }
 
     private DiagramProject moveBoundaryWithContainedUseCases(
@@ -56,22 +59,39 @@ public final class UseCaseBoundaryLayoutSupport {
         return containerPolicy.moveNodesBy(moved, containedUseCases, deltaX, deltaY);
     }
 
-    private DiagramProject expandBoundaries(DiagramProject project, List<BehaviorNode> nodes) {
-        DiagramProject updated = project;
-        List<DiagramElementId> useCaseIds = nodes.stream()
-                .filter(node -> node.kind() == BehaviorNodeKind.USE_CASE)
-                .map(node -> VisualElementLayoutIds.behaviorNode(node.id()))
-                .toList();
-        for (BehaviorNode boundary : nodes.stream().filter(node -> node.kind() == BehaviorNodeKind.SYSTEM_BOUNDARY).toList()) {
-            updated = containerPolicy.fitContainerToChildren(
-                    updated,
-                    VisualElementLayoutIds.behaviorNode(boundary.id()),
-                    useCaseIds,
-                    BOUNDARY_PADDING,
-                    420.0,
-                    320.0);
-        }
-        return updated;
+    private DiagramProject fitBoundary(DiagramProject project, BoundaryMembership membership) {
+        return containerPolicy.fitContainerToChildren(project, membership.boundaryId(), membership.useCaseIds(),
+                BOUNDARY_PADDING, 420.0, 320.0);
+    }
+
+    private BoundaryMembership boundaryMembership(
+            DiagramProject project, BehaviorNode movedUseCase, List<BehaviorNode> nodes) {
+        NodeLayout movedLayout = visualLayoutService.nodeLayout(
+                project, VisualElementLayoutIds.behaviorNode(movedUseCase.id())).orElse(null);
+        if (movedLayout == null) return null;
+        BehaviorNode boundary = nodes.stream()
+                .filter(node -> node.kind() == BehaviorNodeKind.SYSTEM_BOUNDARY)
+                .filter(node -> visualLayoutService.nodeLayout(project, VisualElementLayoutIds.behaviorNode(node.id()))
+                        .filter(layout -> containerPolicy.centerInside(movedLayout, layout)).isPresent())
+                .min(Comparator
+                        .comparingInt((BehaviorNode node) -> sameOwner(node, movedUseCase) ? 0 : 1)
+                        .thenComparingDouble(node -> boundaryArea(project, node))
+                        .thenComparing(BehaviorNode::id))
+                .orElse(null);
+        if (boundary == null) return null;
+        NodeLayout boundaryLayout = visualLayoutService.nodeLayout(
+                project, VisualElementLayoutIds.behaviorNode(boundary.id())).orElseThrow();
+        List<DiagramElementId> members = useCasesInsideBoundary(project, boundaryLayout, nodes);
+        return new BoundaryMembership(VisualElementLayoutIds.behaviorNode(boundary.id()), members);
+    }
+
+    private double boundaryArea(DiagramProject project, BehaviorNode boundary) {
+        return visualLayoutService.nodeLayout(project, VisualElementLayoutIds.behaviorNode(boundary.id()))
+                .map(layout -> layout.width() * layout.height()).orElse(Double.POSITIVE_INFINITY);
+    }
+
+    private static boolean sameOwner(BehaviorNode boundary, BehaviorNode useCase) {
+        return !boundary.owner().isBlank() && boundary.owner().equalsIgnoreCase(useCase.owner());
     }
 
     private List<DiagramElementId> useCasesInsideBoundary(DiagramProject project, NodeLayout boundary, List<BehaviorNode> nodes) {
@@ -94,5 +114,11 @@ public final class UseCaseBoundaryLayoutSupport {
 
     private static String normalize(String value) {
         return value == null ? "" : value.strip();
+    }
+
+    private record BoundaryMembership(DiagramElementId boundaryId, List<DiagramElementId> useCaseIds) {
+        private BoundaryMembership {
+            useCaseIds = List.copyOf(useCaseIds);
+        }
     }
 }

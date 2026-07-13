@@ -75,19 +75,35 @@ public final class WorkbenchSideDock {
         renderActiveModule();
     }
 
-    public void activate(SideDockModuleId moduleId) {
+    /** Abre un módulo de forma idempotente; repetir la solicitud no cierra el dock. */
+    public void show(SideDockModuleId moduleId) {
         if (moduleId == null || modules.stream().noneMatch(module -> module.id() == moduleId)) {
             return;
         }
-        if (moduleId == activeModuleId && contentVisible) {
-            contentVisible = false;
-        } else {
-            activeModuleId = moduleId;
-            contentVisible = true;
-        }
+        activeModuleId = moduleId;
+        contentVisible = true;
         rebuildRail();
         renderActiveModule();
     }
+
+    /** Alterna un módulo solo para la interacción directa con el riel. */
+    public void toggle(SideDockModuleId moduleId) {
+        if (moduleId == null || modules.stream().noneMatch(module -> module.id() == moduleId)) return;
+        if (moduleId == activeModuleId && contentVisible) {
+            hide();
+            return;
+        }
+        show(moduleId);
+    }
+
+    public void hide() {
+        contentVisible = false;
+        rebuildRail();
+        renderActiveModule();
+    }
+
+    /** Compatibilidad temporal: las nuevas rutas deben elegir explícitamente show o toggle. */
+    public void activate(SideDockModuleId moduleId) { toggle(moduleId); }
 
     public Optional<SideDockModuleId> activeModuleId() {
         return Optional.ofNullable(activeModuleId).filter(ignored -> contentVisible);
@@ -97,7 +113,7 @@ public final class WorkbenchSideDock {
         rail.getChildren().clear();
         for (SideDockModule module : modules) {
             boolean active = module.id() == activeModuleId && contentVisible;
-            rail.getChildren().add(railFactory.tabFor(module, active, () -> activate(module.id())));
+            rail.getChildren().add(railFactory.tabFor(module, active, () -> toggle(module.id())));
         }
     }
 
@@ -118,7 +134,7 @@ public final class WorkbenchSideDock {
     }
 
     private void renderModule(SideDockModule module) {
-        activeFrame = frameFactory.frameFor(module, context, () -> activate(module.id()));
+        activeFrame = frameFactory.frameFor(module, context, this::hide);
         contentHost.setCenter(activeFrame);
     }
 

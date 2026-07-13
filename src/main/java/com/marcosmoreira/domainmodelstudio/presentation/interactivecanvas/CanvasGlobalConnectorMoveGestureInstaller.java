@@ -16,19 +16,25 @@ final class CanvasGlobalConnectorMoveGestureInstaller {
     static void install(
             ZoomableDiagramSurface surface,
             InteractiveCanvasAdapter adapter,
+            CanvasInteractionCapabilities interactionCapabilities,
             DiagramDrawingFacade drawingFacade,
             CanvasPointMapper pointMapper,
             Supplier<InteractiveCanvasModel> modelSupplier,
             LiveMove liveMove,
             Runnable refreshPreservingViewport
     ) {
-        if (!(adapter instanceof CanvasConnectorMovePort movePort)
+        if (!interactionCapabilities.connectorMove()
+                || !(adapter instanceof CanvasConnectorMovePort movePort)
                 || !(adapter instanceof CanvasConnectorHitTestPort hitTestPort)) {
             return;
         }
         GestureState state = new GestureState();
+        CanvasInteractiveTargetPolicy targetPolicy = new CanvasInteractiveTargetPolicy(surface);
         surface.root().addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if (event.getButton() != MouseButton.PRIMARY) return;
+            Object picked = event.getPickResult() == null ? null : event.getPickResult().getIntersectedNode();
+            if (targetPolicy.blocksConnectorGesture(event.getTarget())
+                    || targetPolicy.blocksConnectorGesture(picked)) return;
             Point2D canvasPoint = pointMapper.toCanvasPoint(event.getSceneX(), event.getSceneY());
             String connectorId = nearestMovableHorizontalConnectorAt(
                     canvasPoint, 30.0, adapter, movePort, hitTestPort, modelSupplier.get(), drawingFacade);

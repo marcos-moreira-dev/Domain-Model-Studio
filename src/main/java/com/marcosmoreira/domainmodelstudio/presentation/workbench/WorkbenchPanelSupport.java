@@ -55,10 +55,6 @@ public final class WorkbenchPanelSupport {
         return box;
     }
 
-    public static VBox emptySelectionCard(String targetDescription) {
-        return focusCard("Sin selección", "Selecciona " + targetDescription + " para revisar y editar sus propiedades.");
-    }
-
     public static GridPane grid() {
         GridPane grid = new GridPane();
         grid.setHgap(10);

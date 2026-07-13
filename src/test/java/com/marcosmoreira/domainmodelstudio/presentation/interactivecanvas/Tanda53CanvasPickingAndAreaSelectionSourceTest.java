@@ -19,8 +19,9 @@ class Tanda53CanvasPickingAndAreaSelectionSourceTest {
     void renderedCardsKeepFullBoundsPickingButHandleOnlyZonesRemainExplicit() throws IOException {
         String coordinator = read("src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasNodeInteractionCoordinator.java");
 
-        assertTrue(coordinator.contains("rendered.setPickOnBounds(!handleOnlyDrag(rendered))"),
-                "Las tarjetas normales deben capturar toda su caja y los contenedores handle-only deben conservar su excepción por banda/título.");
+        assertTrue(coordinator.contains("if (handleOnlyDrag(rendered))"));
+        assertTrue(coordinator.contains("rendered.setPickOnBounds(false)"),
+                "El coordinador solo debe corregir los contenedores handle-only; la geometría de cada símbolo pertenece a su render kit.");
         assertTrue(coordinator.contains("private static boolean handleOnlyDrag(Node rendered)"),
                 "La excepción handle-only debe quedar centralizada y explícita en el coordinador.");
     }
@@ -30,8 +31,8 @@ class Tanda53CanvasPickingAndAreaSelectionSourceTest {
         String surface = read("src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/InteractiveCanvasSurfaceView.java");
         String port = read("src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasConnectorHitTestPort.java");
 
-        assertTrue(surface.contains("adapter instanceof CanvasConnectorHitTestPort hitTestPort"));
-        assertTrue(surface.contains("&& hitTestPort.connectorLineHitTestingEnabled()"),
+        assertTrue(surface.contains("interactionCapabilities.connectorPickMode()"));
+        assertTrue(surface.contains("ConnectorPickMode.DIRECT_LINE"),
                 "La línea de conector no debe bloquear tarjetas por defecto.");
         assertTrue(port.contains("return false"),
                 "El puerto debe documentar opt-in explícito para líneas capturables.");
@@ -50,8 +51,9 @@ class Tanda53CanvasPickingAndAreaSelectionSourceTest {
             String source = read(adapterPath);
             assertTrue(source.contains("public void selectElementsInside(CanvasBounds selectionBounds, boolean additive)"),
                     adapterPath + " debe seleccionar nodos y relaciones por rectángulo.");
-            assertTrue(source.contains("selectNodesAndConnectors"),
-                    adapterPath + " debe preservar selección mixta, no reemplazar nodos por relaciones.");
+            assertTrue(source.contains("selectNodesAndConnectors")
+                            || source.contains("selectNodesConnectorsAndBendPoints"),
+                    adapterPath + " debe preservar selección mixta, incluidos bendpoints cuando aplique.");
             assertTrue(source.contains("connectorRouteTouches"),
                     adapterPath + " debe recoger relaciones cuya ruta cruza el rectángulo.");
         }

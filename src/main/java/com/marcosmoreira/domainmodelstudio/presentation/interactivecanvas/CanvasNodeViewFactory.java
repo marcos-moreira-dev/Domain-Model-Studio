@@ -6,7 +6,9 @@ import javafx.scene.Node;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.Shape;
 
 /**
  * Ensambla la raíz interactiva de un nodo visual del canvas.
@@ -43,6 +45,7 @@ public final class CanvasNodeViewFactory {
             root.setPickOnBounds(false);
         }
         root.setUserData(id);
+        CanvasInteractionTargetMetadata.mark(root, CanvasInteractionTargetKind.NODE);
         root.getStyleClass().add("canvas-node-view-root");
         for (String styleClass : styleClasses) {
             if (styleClass != null && !styleClass.isBlank()) {
@@ -54,17 +57,29 @@ public final class CanvasNodeViewFactory {
             root.getStyleClass().add("canvas-node-view-selected");
         }
 
+        boolean useCaseEllipseHit = isUseCaseEllipseHit(styleClasses);
         Rectangle hitBox = new Rectangle(bounds.width(), bounds.height());
         hitBox.setFill(Color.TRANSPARENT);
-        hitBox.setStroke(Color.TRANSPARENT);
-        hitBox.getStyleClass().add("canvas-node-view-hitbox");
-        if (containerLike) {
-            hitBox.getStyleClass().add("canvas-node-view-container-hitbox");
-            StackPane.setAlignment(hitBox, Pos.TOP_LEFT);
-        }
         hitBox.setMouseTransparent(false);
-        if (tightShapeHit) {
-            hitBox.setMouseTransparent(true);
+        Shape effectiveHitBox = hitBox;
+        if (useCaseEllipseHit) {
+            Ellipse ellipseHitBox = new Ellipse(bounds.width() / 2.0, bounds.height() / 2.0,
+                    Math.max(18.0, bounds.width() / 2.0 - 6.0),
+                    Math.max(12.0, bounds.height() / 2.0 - 8.0));
+            ellipseHitBox.setFill(Color.color(0.0, 0.0, 0.0, 0.01));
+            ellipseHitBox.setMouseTransparent(false);
+            effectiveHitBox = ellipseHitBox;
+        }
+        effectiveHitBox.setStroke(Color.TRANSPARENT);
+        effectiveHitBox.getStyleClass().add("canvas-node-view-hitbox");
+        if (containerLike) {
+            effectiveHitBox.getStyleClass().add("canvas-node-view-container-hitbox");
+            CanvasInteractionTargetMetadata.mark(
+                    effectiveHitBox, CanvasInteractionTargetKind.CONTAINER_BACKGROUND);
+            StackPane.setAlignment(effectiveHitBox, Pos.TOP_LEFT);
+        }
+        if (tightShapeHit && !useCaseEllipseHit) {
+            effectiveHitBox.setMouseTransparent(true);
         }
 
         // La interacción se instala en la raíz. Las clases UML participan en picking
@@ -79,7 +94,7 @@ public final class CanvasNodeViewFactory {
         }
         content.getStyleClass().add("canvas-node-view-content");
 
-        root.getChildren().addAll(hitBox, content);
+        root.getChildren().addAll(effectiveHitBox, content);
         return root;
     }
 
@@ -93,6 +108,15 @@ public final class CanvasNodeViewFactory {
                     || normalized.contains("behavior-canvas-node-uml-use-case-actor")) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    private static boolean isUseCaseEllipseHit(String... styleClasses) {
+        if (styleClasses == null) return false;
+        for (String styleClass : styleClasses) {
+            String normalized = styleClass == null ? "" : styleClass.toLowerCase(java.util.Locale.ROOT);
+            if (normalized.contains("behavior-canvas-node-uml-use-case-use-case")) return true;
         }
         return false;
     }

@@ -35,14 +35,14 @@ Domain Model Studio importa y renderiza una versión básica para levantamiento 
 ## Relaciones
 - <Actor> -> <Caso de uso>
 - <Caso A> -> <Caso B>: <<include>>
-- <Caso A> -> <Caso B>: <<extend>>
+- <Caso de extensión> -> <Caso base extendido>: <<extend>>
 ```
 
 ## Reglas
 
 - Un caso de uso describe una meta del actor, no una pantalla.
 - Usar `include` solo cuando un comportamiento siempre ocurre y escribirlo como `<Caso A> -> <Caso B>: <<include>>`.
-- Usar `extend` solo para comportamiento opcional o condicional y escribirlo como `<Caso A> -> <Caso B>: <<extend>>`.
+- Usar `extend` solo para comportamiento opcional o condicional. La flecha parte del caso de extensión y apunta al caso base: `<Caso de extensión> -> <Caso base extendido>: <<extend>>`.
 - No mezclar casos de uso con flujo detallado de pasos internos.
 
 - El límite del sistema es contenedor visual, no actor ni nodo que reciba flechas.

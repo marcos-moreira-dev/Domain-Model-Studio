@@ -24,27 +24,18 @@ import com.marcosmoreira.domainmodelstudio.presentation.dialogs.ManualDialog;
 import com.marcosmoreira.domainmodelstudio.presentation.inspector.InspectorViewModel;
 import com.marcosmoreira.domainmodelstudio.presentation.sidebar.ModelTreeViewModel;
 import com.marcosmoreira.domainmodelstudio.presentation.placeholder.PlaceholderWorkspaceViewModel;
-import com.marcosmoreira.domainmodelstudio.presentation.shell.commands.DiagramCommandHandler;
-import com.marcosmoreira.domainmodelstudio.presentation.shell.commands.ExportCommandHandler;
-import com.marcosmoreira.domainmodelstudio.presentation.shell.commands.ImportCommandHandler;
-import com.marcosmoreira.domainmodelstudio.presentation.shell.commands.ShellCommandContext;
-import com.marcosmoreira.domainmodelstudio.presentation.shell.commands.ViewCommandHandler;
+import com.marcosmoreira.domainmodelstudio.presentation.shell.commands.*;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModuleId;
 import com.marcosmoreira.domainmodelstudio.presentation.exportable.ActiveOutputResolver;
 import com.marcosmoreira.domainmodelstudio.presentation.exportable.ExportFormat;
 import com.marcosmoreira.domainmodelstudio.presentation.exportable.ProjectExportFormatPolicy;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.application.Platform;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
+import javafx.scene.control.*;
 /**
  * Manejador de comandos globales del shell.
  *
@@ -99,6 +90,7 @@ public final class MainShellCommandHandler {
     private final VisualLayerOrderShellCommands visualLayerOrderCommands;
     private final VisualNodeSizeShellCommands visualNodeSizeCommands;
     private final VisualSelectionTransferCoordinator visualSelectionTransferCoordinator;
+    private final GraphAutoLayoutCoordinator graphAutoLayoutCoordinator;
     public MainShellCommandHandler(
             MainShellState shellState,
             ApplicationServices applicationServices,
@@ -118,6 +110,7 @@ public final class MainShellCommandHandler {
             LogicalBusinessGraphViewModel logicalBusinessGraphViewModel
     ) {
         this.shellState = Objects.requireNonNull(shellState, "shellState");
+        this.graphAutoLayoutCoordinator = new GraphAutoLayoutCoordinator(shellState);
         this.applicationServices = Objects.requireNonNull(applicationServices, "applicationServices");
         this.modelTreeViewModel = Objects.requireNonNull(modelTreeViewModel, "modelTreeViewModel");
         this.canvasViewModel = Objects.requireNonNull(canvasViewModel, "canvasViewModel");
@@ -285,7 +278,8 @@ public final class MainShellCommandHandler {
                 this.freeGraphViewModel,
                 this.projectValidationCoordinator,
                 this.specializedProjectSynchronizer,
-                this.editorActivationGuard);
+                this.editorActivationGuard,
+                this.graphAutoLayoutCoordinator);
         this.canvasViewModel.replaceRecentProjects(this.projectOpenCoordinator.recentProjects()); this.canvasViewModel.registerRecentProjectOpenAction(this.projectOpenCoordinator::requestOpenRecentProject);
         installProjectSessionSync();
     }
@@ -701,13 +695,19 @@ public final class MainShellCommandHandler {
                 && architectureDiagramViewModel.active()) { architectureDiagramCommands.requestRegenerateLayout(); return; }
         if (DiagramTypeId.FREE_GRAPH.equals(activeType) && freeGraphViewModel.active()) { freeGraphCommands.requestRegenerateLayout(); return; }
         if (DiagramTypeId.LOGICAL_BUSINESS_GRAPH.equals(activeType) && logicalBusinessGraphViewModel.active()) {
-            shellState.updateStatus("El grafo lógico ya usa auto-layout inicial; mueve los nodos manualmente para ajustar la vista."); return;
+            DiagramProject snapshot = logicalBusinessGraphViewModel.currentProject();
+            graphAutoLayoutCoordinator.runAdaptive(logicalBusinessGraphViewModel.currentDocument().nodes().size(), 20,
+                    () -> logicalBusinessGraphViewModel.reorganizeLayout(), "Autoorganizando grafo lógico…",
+                    () -> new VisualLayoutService().regenerateVisualLayout(snapshot),
+                    updated -> logicalBusinessGraphViewModel.applyReorganizedProject(snapshot, updated), "Grafo lógico autoorganizado.");
+            return;
         }
         if (activeType != null && !DiagramTypeId.CONCEPTUAL_MODEL.equals(activeType)) {
             shellState.updateStatus("Autoorganización no disponible para el artefacto activo."); return;
         }
         diagramCommandHandler.requestRegenerateLayout();
     }
+
     public void requestDeleteSelectedBendPoint() {
         Optional<DiagramProject> activeProject = activeProjectForOutput();
         if (activeProject.isPresent() && !DiagramTypeId.CONCEPTUAL_MODEL.equals(activeProject.get().metadata().diagramTypeId())) {

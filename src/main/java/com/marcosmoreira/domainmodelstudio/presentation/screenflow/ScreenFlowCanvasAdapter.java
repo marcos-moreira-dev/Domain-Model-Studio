@@ -19,6 +19,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Intera
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSelection;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.SelectedBendPoint;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionClipboardPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRelationshipCreationPort;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.ProjectVisualSelectionTransferService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -28,7 +29,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /** Adaptador del flujo de pantallas hacia el lienzo común reutilizable. */
-public final class ScreenFlowCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort, CanvasConnectorLabelPort, CanvasProjectStylePort {
+public final class ScreenFlowCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort,
+        CanvasConnectorLabelPort, CanvasProjectStylePort, CanvasRelationshipCreationPort {
 
     private static final String SCREEN_PREFIX = "screen:";
     private static final String TRANSITION_PREFIX = "transition:";
@@ -127,6 +129,12 @@ public final class ScreenFlowCanvasAdapter implements InteractiveCanvasAdapter, 
         }
         viewModel.selectScreenById(screenId);
     }
+    @Override public boolean relationshipCreationActive() { return viewModel.transitionCreationActive(); }
+    @Override public boolean handleRelationshipNodeClick(String elementId) {
+        String screenId = rawIdAfterPrefix(elementId, SCREEN_PREFIX);
+        return !screenId.isBlank() && viewModel.handlePendingTransitionScreen(screenId);
+    }
+    @Override public void cancelRelationshipCreation() { viewModel.cancelPendingTransition(); }
 
     @Override
     public void selectConnector(String connectorId, boolean additive) {
@@ -204,9 +212,7 @@ public final class ScreenFlowCanvasAdapter implements InteractiveCanvasAdapter, 
 
     @Override
     public void moveSelectedNodesBy(double deltaX, double deltaY) {
-        for (String nodeId : interactionState.selectedNodeIds()) {
-            layoutForNode(nodeId).ifPresent(layout -> moveNode(nodeId, layout.x() + deltaX, layout.y() + deltaY));
-        }
+        viewModel.moveScreensBy(interactionState.selectedNodeIds().stream().map(DiagramElementId::of).collect(java.util.stream.Collectors.toSet()), deltaX, deltaY);
         markDirty();
     }
 

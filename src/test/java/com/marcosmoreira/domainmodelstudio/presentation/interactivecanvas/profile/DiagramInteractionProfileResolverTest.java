@@ -20,6 +20,21 @@ class DiagramInteractionProfileResolverTest {
     }
 
     @Test
+    void everySpatialBehaviorDiagramSupportsDirectNodeDragging() {
+        for (DiagramTypeId type : new DiagramTypeId[]{
+                DiagramTypeId.BPMN_BASIC,
+                DiagramTypeId.OPERATIONAL_FLOW,
+                DiagramTypeId.UML_USE_CASE,
+                DiagramTypeId.UML_ACTIVITY,
+                DiagramTypeId.UML_STATE
+        }) {
+            DiagramInteractionProfile profile = DiagramInteractionProfileResolver.resolve(type);
+            assertEquals(StandardDiagramInteractionProfile.GRAPH, profile, type.toString());
+            assertTrue(profile.supportsNodeDragging(), type + " debe admitir press-drag-release directo");
+        }
+    }
+
+    @Test
     void sequenceDiagramKeepsTemporalInteractionProfileAndAreaSelection() {
         DiagramInteractionProfile profile = DiagramInteractionProfileResolver.resolve(DiagramTypeId.UML_SEQUENCE);
 

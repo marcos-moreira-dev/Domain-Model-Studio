@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.sidedock;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,11 +23,9 @@ class Tanda28SideDockInternalContentSourceTest {
             "src/main/java/com/marcosmoreira/domainmodelstudio/presentation/rolespermissions/RolesPermissionsStructurePanel.java");
 
     @Test
-    void workbenchPanelsExposeExplicitEmptySelectionCard() throws IOException {
+    void workbenchPanelsDoNotExposePermanentEmptySelectionScaffold() throws IOException {
         String source = Files.readString(WORKBENCH_SUPPORT, StandardCharsets.UTF_8);
-
-        assertTrue(source.contains("emptySelectionCard"));
-        assertTrue(source.contains("Sin selección"));
+        assertFalse(source.contains("emptySelectionCard"));
         assertTrue(source.contains("diagram-workbench-focus-card"));
     }
 

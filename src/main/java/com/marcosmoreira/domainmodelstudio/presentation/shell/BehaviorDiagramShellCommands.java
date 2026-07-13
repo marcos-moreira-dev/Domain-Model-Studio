@@ -1,10 +1,13 @@
 package com.marcosmoreira.domainmodelstudio.presentation.shell;
 
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutProgress;
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorEdgeKind;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorNodeKind;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.presentation.behavior.BehaviorDiagramViewModel;
 import java.util.Objects;
+import javafx.concurrent.Task;
 
 /** Comandos de diagramas de comportamiento: BPMN, flujo, casos de uso, actividad, secuencia y estados. */
 final class BehaviorDiagramShellCommands {
@@ -13,6 +16,7 @@ final class BehaviorDiagramShellCommands {
     private final BehaviorDiagramViewModel viewModel;
     private final ProjectValidationCoordinator validationCoordinator;
     private final SpecializedProjectSynchronizer projectSynchronizer;
+    private boolean layoutRunning;
 
     BehaviorDiagramShellCommands(
             MainShellState shellState,
@@ -69,7 +73,55 @@ final class BehaviorDiagramShellCommands {
     }
 
     void requestRegenerateLayout() {
-        viewModel.reorganizeLayout();
+        if (!ensureActive("autoorganizar")) return;
+        if (layoutRunning) {
+            shellState.updateStatus("El diagrama ya se está autoorganizando.");
+            return;
+        }
+        DiagramProject snapshot = viewModel.currentProject();
+        layoutRunning = true;
+        shellState.beginOperation("Autoorganizando diagrama de comportamiento…");
+        Task<DiagramProject> task = new Task<>() {
+            @Override protected DiagramProject call() throws Exception {
+                return VisualLayoutProgress.track(update -> {
+                    updateMessage(update.message());
+                    updateProgress(update.progress(), 1.0);
+                }, () -> new VisualLayoutService().regenerateVisualLayout(snapshot));
+            }
+        };
+        bindProgress(task);
+        task.setOnSucceeded(event -> finish(task, snapshot));
+        task.setOnCancelled(event -> {
+            layoutRunning = false;
+            shellState.failOperation("Autoorganización cancelada.");
+        });
+        task.setOnFailed(event -> fail(task));
+        Thread worker = new Thread(task, "dms-behavior-auto-layout");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void bindProgress(Task<DiagramProject> task) {
+        task.messageProperty().addListener((observable, previous, current) ->
+                shellState.updateOperation(current, task.getProgress()));
+        task.progressProperty().addListener((observable, previous, current) ->
+                shellState.updateOperation(task.getMessage(), current.doubleValue()));
+    }
+
+    private void finish(Task<DiagramProject> task, DiagramProject snapshot) {
+        layoutRunning = false;
+        if (viewModel.applyReorganizedProject(snapshot, task.getValue())) {
+            shellState.completeOperation("Diagrama autoorganizado.");
+        } else {
+            shellState.failOperation("El diagrama cambió durante el cálculo; se descartó el layout anterior.");
+        }
+    }
+
+    private void fail(Task<DiagramProject> task) {
+        layoutRunning = false;
+        Throwable exception = task.getException();
+        shellState.failOperation("No se pudo autoorganizar el diagrama: "
+                + (exception == null ? "Error no especificado." : exception.getMessage()));
     }
 
     private void requestAddNode(BehaviorNodeKind kind) {

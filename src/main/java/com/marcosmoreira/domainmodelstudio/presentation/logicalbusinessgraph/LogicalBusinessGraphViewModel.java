@@ -22,6 +22,8 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Visual
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualLayerOrderViewModelSupport;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSelection;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualProjectPatchSupport;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasNodeEmphasis;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasAtomicNodeMoveSupport;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.LogicalBusinessGraphSelectionTransferPayload;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.VisualSelectionClipboard;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.VisualSelectionTransferPayload;
@@ -68,22 +70,21 @@ public final class LogicalBusinessGraphViewModel {
     private final ObjectProperty<LogicalBusinessGraphNode> selectedNode = new SimpleObjectProperty<>();
     private final ObjectProperty<LogicalBusinessGraphEdge> selectedEdge = new SimpleObjectProperty<>();
     private final ProjectChangeSupport projectChangeSupport = new ProjectChangeSupport();
+    private final LogicalBusinessGraphBendPointEditor bendPointEditor;
+    private final LogicalBusinessGraphCanvasFocusState canvasFocus = new LogicalBusinessGraphCanvasFocusState();
     private InteractiveCanvasSelection lastCanvasSelection = InteractiveCanvasSelection.empty();
     private DiagramProject currentProject;
     private LogicalBusinessGraphDocument currentDocument;
-
+    private LogicalBusinessGraphDocument layoutDocument;
     public LogicalBusinessGraphViewModel(Consumer<String> statusConsumer) {
         this.statusConsumer = Objects.requireNonNull(statusConsumer, "statusConsumer");
         this.viewActions = VisualDiagramViewActions.forGenericDiagram(
                 this::active,
                 this.statusConsumer,
                 "Grafo lógico del negocio todavía no tiene una vista PNG registrada.");
+        this.bendPointEditor = new LogicalBusinessGraphBendPointEditor(visualLayoutService, () -> currentProject, project -> currentProject = project, this::notifyProjectChanged, this::active, this.statusConsumer);
     }
-
-    public void registerProjectChangeListener(Consumer<DiagramProject> listener) {
-        projectChangeSupport.registerProjectChangeListener(listener);
-    }
-
+    public void registerProjectChangeListener(Consumer<DiagramProject> listener) { projectChangeSupport.registerProjectChangeListener(listener); }
     public void registerPngExportAction(ExportPngAction action) { viewActions.registerPngExportAction(action); }
     public void registerDiagramFitAction(Runnable action) { viewActions.registerDiagramFitAction(action); }
     public void registerDiagramCenterAction(Runnable action) { viewActions.registerDiagramCenterAction(action); }
@@ -97,7 +98,6 @@ public final class LogicalBusinessGraphViewModel {
     public boolean deleteSelectedBendPoint() { return viewActions.deleteSelectedBendPoint(); }
     public void activateVisualCommentTool() { viewActions.activateVisualCommentTool(); }
     public void exportVisualAsPng(Path targetFile) throws IOException { viewActions.exportVisualAsPng(targetFile); }
-
     public ObservableList<LogicalBusinessGraphNode> nodes() { return nodes; }
     public ObservableList<LogicalBusinessGraphEdge> edges() { return edges; }
     public ObservableList<LogicalBusinessGraphIssue> semanticIssues() { return semanticIssues; }
@@ -106,7 +106,12 @@ public final class LogicalBusinessGraphViewModel {
     public LogicalBusinessGraphDocument currentDocument() { return currentDocument; }
     public DiagramProject currentProject() { return currentProject; }
     public boolean active() { return currentProject != null && currentDocument != null; }
-
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); }
+    public void updateNeighborhoodFocus(boolean enabled) { LogicalBusinessGraphNode node = selectedNode.get(); canvasFocus.update(enabled, currentDocument, node == null ? "" : node.code()); }
+    public double neighborhoodNodeOpacity(String code) { return canvasFocus.nodeOpacity(code); }
+    public double neighborhoodEdgeOpacity(String id) { return canvasFocus.edgeOpacity(id); }
+    public CanvasNodeEmphasis neighborhoodNodeEmphasis(String code) { return canvasFocus.emphasis(code); }
+    public String neighborhoodFocusFingerprint() { return canvasFocus.fingerprint(); }
     public boolean resizeSelectedElement(VisualNodeSizeCommand command) {
         if (viewActions.resizeSelectedVisualComment(command)) {
             viewActions.refreshDiagramView();
@@ -122,23 +127,23 @@ public final class LogicalBusinessGraphViewModel {
         }
         return resized;
     }
-
     public void loadProject(DiagramProject project) {
         projectChangeSupport.runLoading(() -> {
             DiagramProject safeProject = Objects.requireNonNull(project, "project");
             currentProject = visualLayoutService.ensureVisualLayout(safeProject);
             currentDocument = safeProject.logicalBusinessGraphDocument()
                     .orElseGet(() -> LogicalBusinessGraphDocument.blank(safeProject.metadata().title()));
+            layoutDocument = currentDocument;
             refreshLists();
             selectedNode.set(nodes.isEmpty() ? null : nodes.get(0));
             selectedEdge.set(null);
         });
     }
-
     public void clear() {
         projectChangeSupport.runLoading(() -> {
             currentProject = null;
             currentDocument = null;
+            layoutDocument = null;
             nodes.clear();
             edges.clear();
             semanticIssues.clear();
@@ -156,12 +161,14 @@ public final class LogicalBusinessGraphViewModel {
 
     public Optional<ConnectorLayout> layoutForConnector(DiagramElementId connectorId) {
         Objects.requireNonNull(connectorId, "connectorId");
-        if (!active()) {
-            return Optional.empty();
-        }
+        if (!active()) return Optional.empty();
         ensureCurrentLayout();
         return visualLayoutService.connectorLayout(currentProject, connectorId);
     }
+
+    public Optional<Integer> addConnectorBendPoint(DiagramElementId id, double x, double y) { return bendPointEditor.add(id, x, y); }
+    public void moveConnectorBendPointTo(DiagramElementId id, int index, double x, double y) { bendPointEditor.move(id, index, x, y); }
+    public void removeConnectorBendPoint(DiagramElementId id, int index) { bendPointEditor.remove(id, index); }
 
     public void selectNodeByCode(String code) {
         String normalized = clean(code).toUpperCase();
@@ -191,10 +198,7 @@ public final class LogicalBusinessGraphViewModel {
                 });
     }
 
-    public void clearPropertySelection() {
-        selectedNode.set(null);
-        selectedEdge.set(null);
-    }
+    public void clearPropertySelection() { selectedNode.set(null); selectedEdge.set(null); }
 
 
     public String nodeLabel(String code) {
@@ -271,7 +275,6 @@ public final class LogicalBusinessGraphViewModel {
         }
         return reordered;
     }
-
     public void moveNodeTo(String code, double x, double y) {
         if (!ensureProjectForLayout("No hay grafo lógico abierto.")) {
             return;
@@ -288,7 +291,22 @@ public final class LogicalBusinessGraphViewModel {
             statusConsumer.accept("No se pudo mover nodo lógico: " + exception.getMessage());
         }
     }
+    public void moveNodesBy(Set<DiagramElementId> ids, double dx, double dy) { if (ensureProjectForLayout("No hay grafo lógico abierto.")) CanvasAtomicNodeMoveSupport.move(currentProject, ids, dx, dy, visualLayoutService, project -> currentProject = project, this::notifyProjectChanged, statusConsumer, "Nodo lógico movido.", "Selección lógica movida.", "No se pudo mover la selección lógica: "); }
+    public void reorganizeLayout() {
+        if (!ensureProjectForLayout("No hay Grafo lógico abierto para autoorganizar.")) return;
+        currentProject = visualLayoutService.regenerateVisualLayout(
+                currentProject.withLogicalBusinessGraphDocument(currentDocument));
+        notifyProjectChanged();
+        statusConsumer.accept("Grafo lógico autoorganizado por islas funcionales y capas semánticas.");
+    }
 
+    public boolean applyReorganizedProject(DiagramProject expectedProject, DiagramProject reorganizedProject) {
+        if (currentProject != expectedProject || reorganizedProject == null) return false;
+        currentProject = reorganizedProject; currentDocument = reorganizedProject.logicalBusinessGraphDocument().orElse(currentDocument);
+        layoutDocument = currentDocument; notifyProjectChanged();
+        statusConsumer.accept("Grafo lógico autoorganizado por islas funcionales y capas semánticas.");
+        return true;
+    }
     public void patchCurrentProject(java.util.function.UnaryOperator<DiagramProject> patch, String statusMessage) {
         VisualProjectPatchSupport.apply(
                 currentProject,
@@ -606,7 +624,11 @@ public final class LogicalBusinessGraphViewModel {
         if (currentProject == null) {
             throw new IllegalStateException("No hay proyecto activo para consultar layout visual.");
         }
+        if (layoutDocument == currentDocument) {
+            return;
+        }
         currentProject = visualLayoutService.ensureVisualLayout(currentProject);
+        layoutDocument = currentDocument;
     }
 
     private boolean ensureProjectForLayout(String message) {

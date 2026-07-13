@@ -35,4 +35,4 @@ intended_output: "diagrama visual"
 - Administrador -> Configurar permisos
 - Operador -> Gestionar registros
 - Gestionar registros -> Validar permisos: <<include>>
-- Consultar reportes -> Exportar reporte: <<extend>>
+- Exportar reporte -> Consultar reportes: <<extend>>

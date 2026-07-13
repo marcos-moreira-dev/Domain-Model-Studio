@@ -19,13 +19,13 @@ class Tanda19UmlClassDragFinalSourceTest {
             "src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasNodeViewFactory.java");
 
     @Test
-    void nodeDragUpdatesLayoutInRealTimeAndDoesNotDoubleCommitOnRelease() throws IOException {
+    void nodeDragCommitsOnceOnReleaseAndKeepsTheClickStable() throws IOException {
         String source = read(NODE_COORDINATOR);
 
         assertTrue(source.contains("nodeDragController.dragTo(canvasPoint.getX(), canvasPoint.getY())"),
                 "El movimiento persistente debe actualizarse en tiempo real durante el drag.");
-        assertTrue(source.contains("El layout ya fue actualizado incrementalmente durante MOUSE_DRAGGED"),
-                "El release debe limpiar el gesto sin aplicar el movimiento una segunda vez.");
+        assertTrue(source.contains("El modo diferido confirma aquí una sola vez"),
+                "El release debe confirmar el movimiento exactamente una vez.");
         assertTrue(source.contains("Clic sin movimiento: no reconstruimos el canvas"),
                 "El clic simple debe conservar la selección sin refresh completo ni parpadeo.");
     }

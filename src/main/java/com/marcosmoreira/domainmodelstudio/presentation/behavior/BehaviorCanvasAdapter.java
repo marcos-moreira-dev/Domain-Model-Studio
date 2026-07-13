@@ -2,6 +2,7 @@ package com.marcosmoreira.domainmodelstudio.presentation.behavior;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualElementLayoutIds;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorEdge;
+import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorDiagramKind;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorNode;
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId;
@@ -19,6 +20,8 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Intera
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSelection;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.SelectedBendPoint;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionClipboardPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRelationshipCreationPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasEmphasisPort;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.ProjectVisualSelectionTransferService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -33,7 +36,8 @@ import java.util.Set;
  * <p>El documento semántico se mantiene en {@link BehaviorDiagramViewModel}; este adaptador
  * solo traduce nodos y relaciones a la infraestructura gráfica común.</p>
  */
-public final class BehaviorCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort, CanvasConnectorLabelPort, CanvasProjectStylePort {
+public final class BehaviorCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort,
+        CanvasConnectorLabelPort, CanvasProjectStylePort, CanvasRelationshipCreationPort, CanvasEmphasisPort {
 
     private static final String NODE_PREFIX = "behavior-node:";
     private static final String EDGE_PREFIX = "behavior-edge:";
@@ -133,6 +137,16 @@ public final class BehaviorCanvasAdapter implements InteractiveCanvasAdapter, Ca
         viewModel.selectNodeById(nodeId);
     }
 
+    @Override public boolean relationshipCreationActive() { return viewModel.edgeCreationActive(); }
+    @Override public boolean handleRelationshipNodeClick(String elementId) {
+        String nodeId = rawIdAfterPrefix(elementId, NODE_PREFIX);
+        return !nodeId.isBlank() && viewModel.handlePendingEdgeNode(nodeId);
+    }
+    @Override public void cancelRelationshipCreation() { viewModel.cancelPendingEdgeCreation(); }
+    @Override public double opacityForNode(String elementId) { return viewModel.useCaseNodeOpacity(rawIdAfterPrefix(elementId, NODE_PREFIX)); }
+    @Override public double opacityForConnector(String elementId) { return viewModel.useCaseEdgeOpacity(rawIdAfterPrefix(elementId, EDGE_PREFIX)); }
+    @Override public String emphasisFingerprint() { return viewModel.useCaseFocusFingerprint(); }
+
     @Override
     public void selectConnector(String connectorId, boolean additive) {
         String normalized = normalize(connectorId);
@@ -209,7 +223,18 @@ public final class BehaviorCanvasAdapter implements InteractiveCanvasAdapter, Ca
 
     @Override
     public void moveSelectedNodesBy(double deltaX, double deltaY) {
-        for (String nodeId : interactionState.selectedNodeIds()) {
+        Set<String> selected = interactionState.selectedNodeIds();
+        if (viewModel.currentKind() != BehaviorDiagramKind.UML_USE_CASE) {
+            Set<DiagramElementId> layoutIds = selected.stream()
+                    .map(id -> rawIdAfterPrefix(id, NODE_PREFIX))
+                    .filter(id -> !id.isBlank())
+                    .map(VisualElementLayoutIds::behaviorNode)
+                    .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+            viewModel.moveNodesBy(layoutIds, deltaX, deltaY);
+            markDirty();
+            return;
+        }
+        for (String nodeId : selected) {
             layoutForNode(nodeId).ifPresent(layout -> moveNode(nodeId, layout.x() + deltaX, layout.y() + deltaY));
         }
         markDirty();

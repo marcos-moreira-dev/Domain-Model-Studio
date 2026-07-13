@@ -15,7 +15,7 @@ public final class CanvasBendPointSelectionPolicy {
     }
 
     public static boolean preserveManualBendPointSelection(InteractiveCanvasSelection selection) {
-        return selection != null && selection.selectedBendPoint().isPresent();
+        return selection != null && !selection.selectedBendPoints().isEmpty();
     }
 
     public static InteractiveCanvasSelection selectBendPoint(String connectorId, int index) {

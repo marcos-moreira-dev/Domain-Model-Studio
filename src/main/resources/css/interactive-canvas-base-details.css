@@ -35,6 +35,17 @@
     -fx-stroke: -dms-accent;
     -fx-stroke-width: 2.2;
 }
+.interactive-canvas-overview-connector {
+    -fx-fill: transparent;
+    -fx-stroke: #7890aa;
+    -fx-stroke-width: 1.05;
+    -fx-opacity: 0.68;
+}
+.interactive-canvas-overview-connector-selected {
+    -fx-stroke: -dms-accent;
+    -fx-stroke-width: 1.8;
+    -fx-opacity: 0.95;
+}
 .interactive-canvas-connector-live-preview {
     -fx-stroke: -dms-accent;
     -fx-stroke-width: 1.8;

@@ -21,6 +21,7 @@ import com.marcosmoreira.domainmodelstudio.application.visual.UmlClassProjection
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasAdapterInteractionState;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasBounds;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasConnectorLabelPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasConnectorSelectionSyncGuard;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasConnectorSelectionHitPolicy;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasConnectorHitTestPort;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRenderFailurePort;
@@ -51,12 +52,16 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     private static final double EXPORT_PADDING = 96.0;
     private final UmlClassDiagramViewModel viewModel;
     private final CanvasAdapterInteractionState interactionState = new CanvasAdapterInteractionState();
+    private final UmlClassBendPointBatchEditor bendPointEditor;
     private final UmlClassProjectedRelationRoutingService projectedRoutingService =
             new UmlClassProjectedRelationRoutingService();
     private String projectedRoutingFingerprint = "";
     private Map<DiagramElementId, ConnectorLayout> projectedRoutingLayouts = Map.of();
+    private final CanvasConnectorSelectionSyncGuard connectorSelectionSyncGuard =
+            new CanvasConnectorSelectionSyncGuard();
     public UmlClassCanvasAdapter(UmlClassDiagramViewModel viewModel) {
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel");
+        this.bendPointEditor = new UmlClassBendPointBatchEditor(viewModel, this::layoutForConnector);
     }
     @Override
     public DiagramProject currentStyleProject() {
@@ -179,6 +184,9 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
         }
         String projectedId = rawIdAfterPrefix(normalized, RELATION_PREFIX);
         return viewModel.projectedRelationById(projectedId).flatMap(relation -> {
+            Optional<ConnectorLayout> projectedOverride = viewModel.layoutForConnector(
+                    DiagramElementId.of(normalized));
+            if (projectedOverride.isPresent()) return projectedOverride;
             if (relation.usesOriginalConnectorLayout()) {
                 Optional<ConnectorLayout> persisted = viewModel.layoutForConnector(
                         DiagramElementId.of(relationLayoutId(relation.sourceRelationIds().get(0))));
@@ -234,6 +242,7 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     }
     @Override
     public void selectNode(String elementId, boolean additive) {
+        connectorSelectionSyncGuard.release();
         String normalized = normalize(elementId);
         if (normalized.startsWith(MODULE_PREFIX)) {
             selectModuleNode(rawIdAfterPrefix(normalized, MODULE_PREFIX), additive);
@@ -258,6 +267,7 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
                 viewModel.clearPropertySelection();
             }
         }, viewModel::clearPropertySelection);
+        connectorSelectionSyncGuard.remember(propertySelectionFingerprint());
     }
     @Override
     public void selectNodesInside(CanvasBounds selectionBounds, boolean additive) {
@@ -265,9 +275,12 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     }
     @Override
     public void selectElementsInside(CanvasBounds selectionBounds, boolean additive) {
+        connectorSelectionSyncGuard.release();
         Objects.requireNonNull(selectionBounds, "selectionBounds");
         Set<String> selectedNodes = new LinkedHashSet<>(additive ? interactionState.selectedNodeIds() : Set.of());
         Set<String> selectedConnectors = new LinkedHashSet<>(additive ? interactionState.selectedConnectorIds() : Set.of());
+        Set<SelectedBendPoint> selectedBendPoints = new LinkedHashSet<>(
+                additive ? interactionState.selectedBendPoints() : Set.of());
         for (UmlModuleGroup module : viewModel.modules()) {
             NodeLayout layout = viewModel.layoutForModule(module);
             if (CanvasBounds.from(layout).intersects(selectionBounds)) {
@@ -284,23 +297,35 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
             String source = endpointLayoutId(relation.source());
             String target = endpointLayoutId(relation.target());
             String connectorId = relationLayoutId(relation.id());
+            boolean bendPointSelected = collectBendPointsInside(
+                    connectorId, selectionBounds, selectedBendPoints);
             if ((selectedNodes.contains(source) && selectedNodes.contains(target))
-                    || connectorHasBendPointInside(connectorId, selectionBounds)
+                    || bendPointSelected
                     || connectorRouteTouches(connectorId, source, target, selectionBounds)) {
                 selectedConnectors.add(connectorId);
             }
         }
-        interactionState.selectNodesAndConnectors(selectedNodes, selectedConnectors);
+        interactionState.selectNodesConnectorsAndBendPoints(
+                selectedNodes, selectedConnectors, selectedBendPoints);
         selectedNodes.stream()
                 .filter(id -> normalize(id).startsWith(CLASS_PREFIX))
                 .findFirst()
                 .or(() -> selectedNodes.stream().findFirst())
                 .ifPresent(this::selectFirstPropertyNode);
     }
-    private boolean connectorHasBendPointInside(String connectorId, CanvasBounds bounds) {
-        return layoutForConnector(connectorId)
-                .map(layout -> layout.bendPoints().stream().anyMatch(point -> contains(bounds, point.x(), point.y())))
-                .orElse(false);
+    private boolean collectBendPointsInside(
+            String connectorId, CanvasBounds bounds, Set<SelectedBendPoint> selected) {
+        ConnectorLayout layout = layoutForConnector(connectorId).orElse(null);
+        if (layout == null) return false;
+        boolean found = false;
+        for (int index = 0; index < layout.bendPoints().size(); index++) {
+            var point = layout.bendPoints().get(index);
+            if (contains(bounds, point.x(), point.y())) {
+                selected.add(new SelectedBendPoint(connectorId, index));
+                found = true;
+            }
+        }
+        return found;
     }
     private boolean connectorRouteTouches(String connectorId, String sourceNodeId, String targetNodeId, CanvasBounds bounds) {
         return CanvasConnectorSelectionHitPolicy.routeTouches(
@@ -315,6 +340,7 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     }
     @Override
     public void clearSelection() {
+        connectorSelectionSyncGuard.release();
         interactionState.clearSelection();
         viewModel.clearPropertySelection();
     }
@@ -361,6 +387,8 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     @Override
     public void moveSelectedNodesBy(double deltaX, double deltaY) {
         Set<String> selected = interactionState.selectedNodeIds();
+        Set<SelectedBendPoint> bendPoints = interactionState.selectedBendPoints();
+        Map<String, ConnectorLayout> bendPointSnapshot = bendPointEditor.snapshot(bendPoints);
         Set<String> moved = new LinkedHashSet<>();
         for (String nodeId : selected) {
             String moduleId = rawIdAfterPrefix(normalize(nodeId), MODULE_PREFIX);
@@ -373,6 +401,7 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
             }
             moveNodeBy(nodeId, deltaX, deltaY, moved);
         }
+        bendPointEditor.moveAll(bendPoints, bendPointSnapshot, deltaX, deltaY);
         markDirty();
     }
     private void moveNodeBy(String nodeId, double deltaX, double deltaY, Set<String> moved) {
@@ -416,6 +445,7 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     @Override
     public void addBendPoint(String connectorId, double x, double y) {
         String normalized = normalize(connectorId);
+        bendPointEditor.materializeForEdit(normalized);
         viewModel.clearPropertySelection();
         viewModel.addConnectorBendPoint(DiagramElementId.of(normalized), x, y)
                 .ifPresent(index -> interactionState.selectBendPoint(normalized, index));
@@ -425,7 +455,7 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
     public void moveBendPoint(String connectorId, int index, double x, double y) {
         String normalized = normalize(connectorId);
         viewModel.clearPropertySelection();
-        viewModel.moveConnectorBendPointTo(DiagramElementId.of(normalized), index, x, y);
+        bendPointEditor.moveOne(normalized, index, x, y);
         interactionState.markEditedBendPoint(normalized, index);
     }
 
@@ -449,12 +479,9 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
 
     @Override
     public void removeSelectedBendPoint() {
-        Optional<SelectedBendPoint> selectedBendPoint = interactionState.selectedBendPoint();
-        if (selectedBendPoint.isEmpty()) {
-            return;
-        }
-        SelectedBendPoint point = selectedBendPoint.get();
-        viewModel.removeConnectorBendPoint(DiagramElementId.of(point.connectorId()), point.index());
+        Set<SelectedBendPoint> selected = interactionState.selectedBendPoints();
+        if (selected.isEmpty()) return;
+        bendPointEditor.removeAll(selected);
         interactionState.clearAfterRemoval();
     }
 
@@ -524,6 +551,11 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
         if (interactionState.shouldPreserveManualBendPointSelection()) {
             return;
         }
+        String propertyFingerprint = propertySelectionFingerprint();
+        if (connectorSelectionSyncGuard.preserves(propertyFingerprint, interactionState.selection())) {
+            return;
+        }
+        connectorSelectionSyncGuard.release();
         if (viewModel.selectedModuleProperty().get() != null) {
             String selectedId = moduleLayoutId(viewModel.selectedModuleProperty().get().id());
             interactionState.syncSingleNode(selectedId);
@@ -540,6 +572,16 @@ public final class UmlClassCanvasAdapter implements InteractiveCanvasAdapter, Ca
             return;
         }
         interactionState.clearSelection();
+    }
+
+    private String propertySelectionFingerprint() {
+        if (viewModel.selectedModuleProperty().get() != null)
+            return "module:" + viewModel.selectedModuleProperty().get().id();
+        if (viewModel.selectedClassProperty().get() != null)
+            return "class:" + viewModel.selectedClassProperty().get().id();
+        if (viewModel.selectedRelationProperty().get() != null)
+            return "relation:" + viewModel.selectedRelationProperty().get().id();
+        return "none";
     }
 
     private static String endpointLayoutId(UmlClassProjectionEndpoint endpoint) {

@@ -11,11 +11,11 @@ final class WorkbenchSideDockVisibility {
 
     static void setVisible(WorkbenchSideDock sideDock, SideDockModuleId moduleId, boolean visible) {
         if (visible) {
-            sideDock.activate(moduleId);
+            sideDock.show(moduleId);
             return;
         }
         sideDock.activeModuleId()
                 .filter(active -> active == moduleId)
-                .ifPresent(sideDock::activate);
+                .ifPresent(ignored -> sideDock.hide());
     }
 }

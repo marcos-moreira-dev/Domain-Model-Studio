@@ -406,3 +406,14 @@
 .diagram-workbench-panel-content .behavior-panel-help {
     -fx-text-fill: -dms-text-muted;
 }
+.diagram-workbench-panel-content .behavior-use-case-neighborhood-filter,
+.diagram-workbench-panel-content .behavior-use-case-neighborhood-filter .text {
+    -fx-text-fill: #26384a;
+    -fx-fill: #26384a;
+}
+.diagram-workbench-panel-content .behavior-use-case-neighborhood-filter:disabled {
+    -fx-opacity: 0.76;
+}
+.diagram-workbench-panel-content .behavior-use-case-neighborhood-filter:disabled .text {
+    -fx-fill: #526579;
+}

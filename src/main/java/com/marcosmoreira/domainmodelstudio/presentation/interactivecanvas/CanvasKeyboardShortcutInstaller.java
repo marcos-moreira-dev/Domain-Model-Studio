@@ -20,6 +20,14 @@ final class CanvasKeyboardShortcutInstaller {
         root.setFocusTraversable(true);
         CanvasClipboardKeyboardInstaller.install(root, adapter, refreshPreservingViewport);
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE
+                    && adapter instanceof CanvasRelationshipCreationPort relationshipPort
+                    && relationshipPort.relationshipCreationActive()) {
+                relationshipPort.cancelRelationshipCreation();
+                refreshPreservingViewport.run();
+                event.consume();
+                return;
+            }
             boolean deleteKey = event.getCode() == KeyCode.DELETE || event.getCode() == KeyCode.BACK_SPACE;
             if (deleteKey && adapter instanceof CanvasVisualCommentPort visualCommentPort
                     && visualCommentPort.deleteSelectedVisualComment()) {

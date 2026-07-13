@@ -3,6 +3,7 @@ package com.marcosmoreira.domainmodelstudio.presentation.toolbar;
 import static com.marcosmoreira.domainmodelstudio.presentation.toolbar.DiagramToolbarActionFactory.action;
 import static com.marcosmoreira.domainmodelstudio.presentation.toolbar.DiagramToolbarActionFactory.centerDiagramAction;
 import static com.marcosmoreira.domainmodelstudio.presentation.toolbar.DiagramToolbarActionFactory.fitToContentAction;
+import static com.marcosmoreira.domainmodelstudio.presentation.toolbar.DiagramToolbarActionFactory.reorganizeAction;
 import static com.marcosmoreira.domainmodelstudio.presentation.toolbar.DiagramToolbarActionFactory.transferSelectionAction;
 
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
@@ -23,6 +24,7 @@ final class LogicalBusinessGraphToolbarContributor implements DiagramToolbarCont
                         "Revisar advertencias semánticas del grafo lógico",
                         ToolbarIcon.VALIDATE_MODEL, DiagramToolbarSection.MODEL, DiagramToolbarAction.Width.NORMAL),
                 transferSelectionAction(),
+                reorganizeAction("Separar nodos por capas semánticas y reducir cruces entre relaciones"),
                 fitToContentAction(),
                 centerDiagramAction(),
                 action(DiagramToolbarActionId.EXPORT_SVG, "SVG",

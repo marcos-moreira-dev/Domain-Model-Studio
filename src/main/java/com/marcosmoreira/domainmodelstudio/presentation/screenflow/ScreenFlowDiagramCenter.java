@@ -11,6 +11,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.CanvasInit
 import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ViewportFitMode;
 import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ZoomableDiagramSurface;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSurfaceView;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRenderStatusReporter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasPngExporter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualCommentCanvasAdapter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualCommentRenderKit;
@@ -38,6 +39,7 @@ final class ScreenFlowDiagramCenter {
         this.canvasAdapter = new VisualCommentCanvasAdapter(new ScreenFlowCanvasAdapter(viewModel));
         this.renderKit = new VisualCommentRenderKit(new ScreenFlowRenderKit());
         this.surfaceView = new InteractiveCanvasSurfaceView(canvasAdapter, renderKit, surface);
+        this.surfaceView.onRenderMetricsChanged(new CanvasRenderStatusReporter(viewModel::reportRenderStatus));
         this.pngExporter = new InteractiveCanvasPngExporter(canvasAdapter, renderKit, "screen-flow-export-surface", this::exportHeaderMetadata);
         build();
         bindViewModel();

@@ -15,7 +15,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import com.marcosmoreira.domainmodelstudio.presentation.workbench.WorkbenchPanelSupport;
 
 /** Panel izquierdo del mapa de módulos montado como slot del workbench común. */
 final class ModuleMapStructurePanel {
@@ -57,7 +56,7 @@ final class ModuleMapStructurePanel {
         tabs.getTabs().add(tab("Módulos", moduleList));
         tabs.getTabs().add(tab("Dependencias", dependencyList));
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        root.getChildren().addAll(help, WorkbenchPanelSupport.emptySelectionCard("un módulo o una dependencia"), tabs);
+        root.getChildren().addAll(help, tabs);
     }
 
     private void bindViewModel() {

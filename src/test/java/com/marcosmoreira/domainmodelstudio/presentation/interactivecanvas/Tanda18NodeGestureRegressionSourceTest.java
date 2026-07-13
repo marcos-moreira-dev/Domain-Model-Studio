@@ -31,6 +31,16 @@ class Tanda18NodeGestureRegressionSourceTest {
         assertFalse(source.contains("Point2D[] dragStart = new Point2D[1]"));
     }
 
+    @Test
+    void stableWorkspaceRootMustCaptureDragUntilRelease() throws IOException {
+        String source = read("src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasNodeInteractionCoordinator.java");
+
+        assertTrue(source.contains("surface.workspaceRoot().addEventFilter(MouseEvent.MOUSE_DRAGGED"));
+        assertTrue(source.contains("surface.workspaceRoot().addEventFilter(MouseEvent.MOUSE_RELEASED"));
+        assertTrue(source.contains("ActiveNodeGesture"),
+                "El gesto debe sobrevivir aunque la selección reconstruya el nodo presionado.");
+    }
+
     private static String read(String path) throws IOException {
         return Files.readString(Path.of(path), StandardCharsets.UTF_8);
     }

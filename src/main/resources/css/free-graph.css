@@ -50,6 +50,23 @@
 .free-graph-node-text-selected {
     -fx-text-fill: white;
 }
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .free-graph-node-body {
+    -fx-fill: -dms-accent;
+    -fx-stroke: derive(-dms-accent, -18%);
+    -fx-stroke-width: 2.35;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .free-graph-node-title,
+.diagram-surface-workspace .interactive-canvas-node-emphasis-primary .free-graph-node-subtitle {
+    -fx-text-fill: white;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .free-graph-node-body {
+    -fx-fill: #ede9fe;
+    -fx-stroke: #7c3aed;
+    -fx-stroke-width: 2.1;
+}
+.diagram-surface-workspace .interactive-canvas-node-emphasis-adjacent .free-graph-node-title {
+    -fx-text-fill: #4c1d95;
+}
 .free-graph-connector-line {
     -fx-stroke-width: 1.8;
 }
@@ -61,6 +78,12 @@
 .free-graph-structure-item-meta,
 .free-graph-field-label {
     -fx-text-fill: -dms-text-muted;
+}
+.free-graph-neighborhood-focus {
+    -fx-text-fill: -dms-text;
+}
+.free-graph-neighborhood-focus .text {
+    -fx-fill: -dms-text;
 }
 .free-graph-structure-item-title,
 .free-graph-section-title {

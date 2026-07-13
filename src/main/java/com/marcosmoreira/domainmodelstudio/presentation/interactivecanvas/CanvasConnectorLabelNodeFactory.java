@@ -34,6 +34,7 @@ final class CanvasConnectorLabelNodeFactory {
         String safeText = text == null ? "" : text;
         Point2D safeAnchor = anchor == null ? Point2D.ZERO : anchor;
         Label label = new Label(safeText);
+        CanvasInteractionTargetMetadata.mark(label, CanvasInteractionTargetKind.CONNECTOR_LABEL);
         label.getStyleClass().add("interactive-canvas-connector-label");
         String safeKind = kind == null || kind.isBlank() ? "generic" : kind.strip();
         label.getStyleClass().add("interactive-canvas-connector-label-" + safeKind);

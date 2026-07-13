@@ -30,7 +30,7 @@ Las acciones operativas frecuentes pertenecen al toolbar contextual. El workspac
 - `StaticSideDockModule`: módulo que reutiliza vistas existentes.
 - `SideDockModuleRegistry`: registro local de módulos compatibles con un contexto.
 - `WorkbenchSideDock`: carcasa JavaFX del carril lateral y del host de contenido.
-- `SideDockPlaceholderFactory`: paneles ligeros para módulos auxiliares como Vista o Ayuda contextual.
+- Los módulos auxiliares se registran únicamente cuando disponen de contenido operativo real; no se crean placeholders visibles.
 
 ## Integraciones iniciales
 

@@ -1,12 +1,9 @@
 package com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas;
 
-import com.marcosmoreira.domainmodelstudio.domain.layout.BendPoint;
-import com.marcosmoreira.domainmodelstudio.domain.layout.ConnectorLayout;
-import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -19,6 +16,8 @@ import java.util.Set;
  * determinista para que pan/zoom no produzca parpadeos por órdenes inestables.</p>
  */
 public final class CanvasViewportVirtualizationPlanner {
+
+    private final CanvasConnectorRouteCache routeCache = new CanvasConnectorRouteCache();
 
     public CanvasVirtualizationPlan plan(
             InteractiveCanvasModel model,
@@ -34,6 +33,7 @@ public final class CanvasViewportVirtualizationPlanner {
 
         List<InteractiveCanvasNode> visibleNodes = model.visibleNodes();
         List<InteractiveCanvasConnector> visibleConnectors = model.visibleConnectors();
+        routeCache.retainConnectorIds(idsOfConnectors(visibleConnectors));
         if (!settings.shouldVirtualize(visibleNodes.size(), visibleConnectors.size())) {
             return new CanvasVirtualizationPlan(
                     visibleNodes,
@@ -47,19 +47,26 @@ public final class CanvasViewportVirtualizationPlanner {
                     visibleConnectors.size());
         }
 
-        List<InteractiveCanvasNode> orderedNodes = visibleNodes.stream()
-                .filter(node -> model.layoutForNode(node.id())
-                        .map(CanvasBounds::from)
-                        .filter(bounds -> bounds.intersects(preload))
-                        .isPresent())
-                .sorted(nodeComparator(model, viewportBounds))
+        Set<String> priorityConnectorIds = model.selection().selectedConnectorIds();
+        Set<String> priorityNodeIds = priorityNodeIds(model, visibleConnectors, priorityConnectorIds);
+        CanvasSpatialIndex<InteractiveCanvasNode> nodeIndex = CanvasSpatialIndex.build(visibleNodes.stream()
+                .flatMap(node -> model.layoutForNode(node.id()).stream()
+                        .map(layout -> new CanvasSpatialIndex.Entry<>(node, CanvasBounds.from(layout))))
+                .toList());
+        List<InteractiveCanvasNode> orderedNodes = nodeIndex.query(preload).stream()
+                .sorted(nodeComparator(model, viewportBounds, priorityNodeIds))
                 .limit(settings.nodeLimit(zoomFactor))
                 .toList();
         Set<String> materializedNodeIds = idsOfNodes(orderedNodes);
+        Map<String, CanvasBounds> connectorBounds = visibleConnectors.stream()
+                .flatMap(connector -> Optional.ofNullable(routeCache.bounds(connector, model)).stream()
+                        .map(bounds -> Map.entry(connector.id(), bounds)))
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
         List<InteractiveCanvasConnector> orderedConnectors = visibleConnectors.stream()
-                .filter(connector -> connectorMaterializable(connector, model, materializedNodeIds, preload))
-                .sorted(connectorComparator(model, viewportBounds))
+                .filter(connector -> connectorMaterializable(
+                        connector, connectorBounds.get(connector.id()), materializedNodeIds, preload))
+                .sorted(connectorComparator(connectorBounds, viewportBounds, priorityConnectorIds))
                 .limit(settings.connectorLimit(zoomFactor))
                 .toList();
 
@@ -77,10 +84,12 @@ public final class CanvasViewportVirtualizationPlanner {
 
     private static Comparator<InteractiveCanvasNode> nodeComparator(
             InteractiveCanvasModel model,
-            CanvasBounds viewport
+            CanvasBounds viewport,
+            Set<String> priorityNodeIds
     ) {
         return Comparator
-                .comparingInt((InteractiveCanvasNode node) -> model.layoutForNode(node.id())
+                .comparingInt((InteractiveCanvasNode node) -> priorityNodeIds.contains(node.id()) ? -1 : 0)
+                .thenComparingInt(node -> model.layoutForNode(node.id())
                         .map(CanvasBounds::from)
                         .map(bounds -> bounds.intersects(viewport) ? 0 : 1)
                         .orElse(2))
@@ -92,22 +101,36 @@ public final class CanvasViewportVirtualizationPlanner {
     }
 
     private static Comparator<InteractiveCanvasConnector> connectorComparator(
-            InteractiveCanvasModel model,
-            CanvasBounds viewport
+            Map<String, CanvasBounds> connectorBounds,
+            CanvasBounds viewport,
+            Set<String> priorityConnectorIds
     ) {
         return Comparator
-                .comparingInt((InteractiveCanvasConnector connector) -> routeBounds(connector, model)
-                        .map(bounds -> bounds.intersects(viewport) ? 0 : 1)
-                        .orElse(2))
-                .thenComparingDouble(connector -> routeBounds(connector, model)
-                        .map(bounds -> distanceSquared(bounds.centerX(), bounds.centerY(), viewport.centerX(), viewport.centerY()))
-                        .orElse(Double.POSITIVE_INFINITY))
+                .comparingInt((InteractiveCanvasConnector connector) -> priorityConnectorIds.contains(connector.id()) ? -1 : 0)
+                .thenComparingInt(connector -> intersectsViewport(connectorBounds.get(connector.id()), viewport))
+                .thenComparingDouble(connector -> distanceToViewport(
+                        connectorBounds.get(connector.id()), viewport))
                 .thenComparing(InteractiveCanvasConnector::id);
+    }
+
+    private static Set<String> priorityNodeIds(
+            InteractiveCanvasModel model,
+            List<InteractiveCanvasConnector> connectors,
+            Set<String> priorityConnectorIds
+    ) {
+        Set<String> ids = new LinkedHashSet<>(model.selection().selectedNodeIds());
+        for (InteractiveCanvasConnector connector : connectors) {
+            if (priorityConnectorIds.contains(connector.id())) {
+                ids.add(connector.sourceNodeId());
+                ids.add(connector.targetNodeId());
+            }
+        }
+        return Set.copyOf(ids);
     }
 
     private static boolean connectorMaterializable(
             InteractiveCanvasConnector connector,
-            InteractiveCanvasModel model,
+            CanvasBounds connectorBounds,
             Set<String> materializedNodeIds,
             CanvasBounds preload
     ) {
@@ -115,43 +138,10 @@ public final class CanvasViewportVirtualizationPlanner {
                 && materializedNodeIds.contains(connector.targetNodeId())) {
             return true;
         }
-        return routeBounds(connector, model).filter(bounds -> bounds.intersects(preload)).isPresent();
+        return connectorBounds != null && connectorBounds.intersects(preload);
     }
 
-    private static Optional<CanvasBounds> routeBounds(
-            InteractiveCanvasConnector connector,
-            InteractiveCanvasModel model
-    ) {
-        List<double[]> points = new ArrayList<>();
-        model.layoutForNode(connector.sourceNodeId())
-                .map(CanvasBounds::from)
-                .ifPresent(bounds -> points.add(new double[]{bounds.centerX(), bounds.centerY()}));
-        model.layoutForConnector(connector.id())
-                .map(ConnectorLayout::bendPoints)
-                .orElse(List.of())
-                .forEach(point -> points.add(point(point)));
-        model.layoutForNode(connector.targetNodeId())
-                .map(CanvasBounds::from)
-                .ifPresent(bounds -> points.add(new double[]{bounds.centerX(), bounds.centerY()}));
-        if (points.isEmpty()) {
-            return Optional.empty();
-        }
-        double minX = Double.POSITIVE_INFINITY;
-        double minY = Double.POSITIVE_INFINITY;
-        double maxX = Double.NEGATIVE_INFINITY;
-        double maxY = Double.NEGATIVE_INFINITY;
-        for (double[] point : points) {
-            minX = Math.min(minX, point[0]);
-            minY = Math.min(minY, point[1]);
-            maxX = Math.max(maxX, point[0]);
-            maxY = Math.max(maxY, point[1]);
-        }
-        return Optional.of(CanvasBounds.of(minX, minY, Math.max(1.0, maxX - minX), Math.max(1.0, maxY - minY)));
-    }
-
-    private static double[] point(BendPoint point) {
-        return new double[]{point.x(), point.y()};
-    }
+    CanvasConnectorRouteCache routeCache() { return routeCache; }
 
     private static Set<String> idsOfNodes(List<InteractiveCanvasNode> nodes) {
         Set<String> ids = new LinkedHashSet<>();
@@ -173,5 +163,14 @@ public final class CanvasViewportVirtualizationPlanner {
         double dx = x1 - x2;
         double dy = y1 - y2;
         return dx * dx + dy * dy;
+    }
+
+    private static int intersectsViewport(CanvasBounds bounds, CanvasBounds viewport) {
+        return bounds == null ? 2 : bounds.intersects(viewport) ? 0 : 1;
+    }
+
+    private static double distanceToViewport(CanvasBounds bounds, CanvasBounds viewport) {
+        return bounds == null ? Double.POSITIVE_INFINITY : distanceSquared(
+                bounds.centerX(), bounds.centerY(), viewport.centerX(), viewport.centerY());
     }
 }

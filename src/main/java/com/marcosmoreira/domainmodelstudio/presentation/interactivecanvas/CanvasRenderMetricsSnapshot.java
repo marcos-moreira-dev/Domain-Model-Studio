@@ -9,6 +9,8 @@ public record CanvasRenderMetricsSnapshot(
         int fullConnectorCount,
         int materializedNodeCount,
         int materializedConnectorCount,
+        int processedNodeCount,
+        int processedConnectorCount,
         int queuedElementCount,
         int reusedNodeCount,
         CanvasVirtualizationLevelOfDetail levelOfDetail
@@ -21,14 +23,30 @@ public record CanvasRenderMetricsSnapshot(
         fullConnectorCount = Math.max(0, fullConnectorCount);
         materializedNodeCount = Math.max(0, materializedNodeCount);
         materializedConnectorCount = Math.max(0, materializedConnectorCount);
+        processedNodeCount = Math.max(0, Math.min(processedNodeCount, materializedNodeCount));
+        processedConnectorCount = Math.max(0, Math.min(processedConnectorCount, materializedConnectorCount));
         queuedElementCount = Math.max(0, queuedElementCount);
         reusedNodeCount = Math.max(0, reusedNodeCount);
         levelOfDetail = levelOfDetail == null ? CanvasVirtualizationLevelOfDetail.BALANCED : levelOfDetail;
     }
 
     public static CanvasRenderMetricsSnapshot empty() {
-        return new CanvasRenderMetricsSnapshot(0, 0, 0, 0, 0, 0, 0, 0, 0,
+        return new CanvasRenderMetricsSnapshot(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 CanvasVirtualizationLevelOfDetail.BALANCED);
+    }
+
+    public static CanvasRenderMetricsSnapshot planning(int nodes, int connectors) {
+        int safeNodes = Math.max(0, nodes);
+        int safeConnectors = Math.max(0, connectors);
+        return new CanvasRenderMetricsSnapshot(0, 0, 0, safeNodes, safeConnectors,
+                0, 0, 0, 0, safeNodes + safeConnectors, 0,
+                CanvasVirtualizationLevelOfDetail.BALANCED);
+    }
+
+    public boolean complete() {
+        return queuedElementCount == 0
+                && processedNodeCount >= materializedNodeCount
+                && processedConnectorCount >= materializedConnectorCount;
     }
 
     public String compactSummary() {

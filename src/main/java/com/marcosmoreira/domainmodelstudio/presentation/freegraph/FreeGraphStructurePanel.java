@@ -8,6 +8,7 @@ import java.util.Objects;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
@@ -25,6 +26,7 @@ final class FreeGraphStructurePanel {
     private final CanvasSelectionSynchronizationGuard selectionSyncGuard = new CanvasSelectionSynchronizationGuard();
     private final ListView<FreeGraphNode> nodeList = new ListView<>();
     private final ListView<FreeGraphEdge> edgeList = new ListView<>();
+    private final CheckBox neighborhoodFocus = new CheckBox("Enfocar nodo seleccionado y adyacentes");
 
     FreeGraphStructurePanel(FreeGraphViewModel viewModel, Runnable refreshCanvas) {
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel");
@@ -47,6 +49,11 @@ final class FreeGraphStructurePanel {
         hint.setWrapText(true);
         hint.getStyleClass().add("free-graph-structure-hint");
 
+        neighborhoodFocus.setWrapText(true);
+        neighborhoodFocus.getStyleClass().add("free-graph-neighborhood-focus");
+        neighborhoodFocus.setTooltip(new Tooltip("Resalta la vecindad directa del nodo activo y atenúa el resto del grafo."));
+        neighborhoodFocus.selectedProperty().addListener((observable, previous, current) -> refreshNeighborhoodFocus());
+
         nodeList.setItems(viewModel.nodes());
         nodeList.setCellFactory(ignored -> new NodeCell());
         SideDockCollectionSizingPolicy.configureListViewForExternalSideDockScroll(nodeList);
@@ -65,7 +72,7 @@ final class FreeGraphStructurePanel {
         Tab nodesTab = new Tab("Nodos", nodeList);
         Tab edgesTab = new Tab("Relaciones", edgeList);
         tabs.getTabs().setAll(nodesTab, edgesTab);
-        content.getChildren().addAll(hint, tabs);
+        content.getChildren().addAll(hint, neighborhoodFocus, tabs);
         return content;
     }
 
@@ -93,14 +100,16 @@ final class FreeGraphStructurePanel {
             viewModel.selectEdgeById(current.id());
             refreshCanvas.run();
         });
-        viewModel.selectedNodeProperty().addListener((observable, previous, current) ->
+        viewModel.selectedNodeProperty().addListener((observable, previous, current) -> {
                 selectionSyncGuard.runGuarded(() -> {
                     if (current == null) {
                         nodeList.getSelectionModel().clearSelection();
                     } else if (!current.equals(nodeList.getSelectionModel().getSelectedItem())) {
                         nodeList.getSelectionModel().select(current);
                     }
-                }));
+                });
+                if (neighborhoodFocus.isSelected()) refreshNeighborhoodFocus();
+            });
         viewModel.selectedEdgeProperty().addListener((observable, previous, current) ->
                 selectionSyncGuard.runGuarded(() -> {
                     if (current == null) {
@@ -109,6 +118,11 @@ final class FreeGraphStructurePanel {
                         edgeList.getSelectionModel().select(current);
                     }
                 }));
+    }
+
+    private void refreshNeighborhoodFocus() {
+        viewModel.updateNeighborhoodFocus(neighborhoodFocus.isSelected());
+        refreshCanvas.run();
     }
 
     private static Label emptyLabel(String text) {

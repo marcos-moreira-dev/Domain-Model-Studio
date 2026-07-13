@@ -31,6 +31,7 @@ final class InteractiveCanvasRenderCoordinator {
     private final Rectangle selectionRectangle;
     private final CanvasRenderFailureHandler renderFailureHandler;
     private final CanvasViewportVirtualizationPlanner virtualizationPlanner = new CanvasViewportVirtualizationPlanner();
+    private final CanvasBackgroundRenderPlanner backgroundPlanner = new CanvasBackgroundRenderPlanner(virtualizationPlanner);
     private final CanvasMaterializedNodePool nodePool = new CanvasMaterializedNodePool(NODE_POOL_LIMIT);
     private final CanvasRenderMetricsTracker metricsTracker = new CanvasRenderMetricsTracker();
     private final AnimationTimer progressiveTimer;
@@ -66,7 +67,6 @@ final class InteractiveCanvasRenderCoordinator {
 
     void refresh(boolean preserveViewport) {
         long sequence = owner.nextRenderSequence();
-        stopProgressiveRender();
         List<InteractiveCanvasConnector> connectors = List.of();
         List<InteractiveCanvasNode> nodes = List.of();
         try {
@@ -74,13 +74,9 @@ final class InteractiveCanvasRenderCoordinator {
             latestFullModel = fullModel;
             owner.acceptCurrentModel(fullModel);
             nodePool.retainKnownIds(nodeIds(fullModel.visibleNodes()));
-            CanvasVirtualizationPlan plan = planFor(fullModel);
-            latestPlan = plan;
-            InteractiveCanvasModel materializedModel = fullModel.materializedView(plan.nodes(), plan.connectors());
-            connectors = plan.connectors();
-            nodes = layeringPolicy.orderNodes(plan.nodes(), materializedModel);
-            surface.ensureWorkspaceContains(owner.semanticContentBounds());
-            renderProjection(sequence, materializedModel, connectors, nodes, plan, preserveViewport);
+            owner.publishRenderMetrics(CanvasRenderMetricsSnapshot.planning(
+                    fullModel.visibleNodes().size(), fullModel.visibleConnectors().size()));
+            submitPlan(sequence, fullModel, preserveViewport, false);
         } catch (OutOfMemoryError error) {
             handleFailure("preparar/renderizar", connectors.size(), nodes.size(), error);
         } catch (RuntimeException exception) {
@@ -94,37 +90,55 @@ final class InteractiveCanvasRenderCoordinator {
         if (fullModel == null) {
             return;
         }
-        try {
-            CanvasVirtualizationPlan nextPlan = planFor(fullModel);
-            if (nextPlan.sameMaterialization(latestPlan)) {
-                return;
-            }
-            long sequence = owner.nextRenderSequence();
-            stopProgressiveRender();
-            latestPlan = nextPlan;
-            InteractiveCanvasModel materializedModel = fullModel.materializedView(nextPlan.nodes(), nextPlan.connectors());
-            List<InteractiveCanvasNode> nodes = layeringPolicy.orderNodes(nextPlan.nodes(), materializedModel);
-            renderProjection(sequence, materializedModel, nextPlan.connectors(), nodes, nextPlan, true);
-        } catch (OutOfMemoryError error) {
-            handleFailure("actualizar viewport virtualizado", 0, 0, error);
-        } catch (RuntimeException exception) {
-            handleFailure("actualizar viewport virtualizado", 0, 0, exception);
-        }
+        long sequence = owner.nextRenderSequence();
+        owner.publishRenderMetrics(CanvasRenderMetricsSnapshot.planning(
+                fullModel.visibleNodes().size(), fullModel.visibleConnectors().size()));
+        // El viewport ya está en la posición pedida por el usuario. Restaurar seis
+        // veces un ancla anterior después del zoom producía el pequeño desfase visible.
+        submitPlan(sequence, fullModel, false, true);
     }
 
     CanvasRenderMetricsSnapshot metrics() {
         return metricsTracker.snapshot();
     }
 
-    private CanvasVirtualizationPlan planFor(InteractiveCanvasModel fullModel) {
+    private void submitPlan(long sequence, InteractiveCanvasModel fullModel,
+                            boolean preserveViewport, boolean skipEquivalentMaterialization) {
         CanvasVirtualizationSettings settings = adapter instanceof CanvasVirtualizationPort port
                 ? port.virtualizationSettings()
-                : disabledVirtualizationSettings();
-        return virtualizationPlanner.plan(
-                fullModel,
+                : CanvasVirtualizationSettings.specializedCanvasDefaults();
+        backgroundPlanner.submit(sequence, fullModel,
                 owner.visibleCanvasBounds(),
                 surface.zoomFactor(),
-                settings);
+                settings,
+                planned -> applyPlannedGeneration(planned, preserveViewport, skipEquivalentMaterialization),
+                throwable -> {
+                    if (sequence == owner.currentRenderSequence())
+                        handleFailure("planificar viewport", 0, 0, throwable);
+                });
+    }
+
+    private void applyPlannedGeneration(
+            CanvasBackgroundRenderPlanner.PlannedGeneration planned,
+            boolean preserveViewport,
+            boolean skipEquivalentMaterialization
+    ) {
+        if (planned.generation() != owner.currentRenderSequence()) return;
+        CanvasVirtualizationPlan plan = planned.plan();
+        if (skipEquivalentMaterialization && plan.sameMaterialization(latestPlan)
+                && metricsTracker.snapshot().complete()) {
+            // Un pan/zoom que no cambia la ventana materializada no necesita reconstruir
+            // nodos. Si el render anterior seguía en curso, en cambio, esta generación
+            // debe retomarlo porque el contador de secuencia ya invalidó su sesión.
+            owner.publishRenderMetrics(metricsTracker.snapshot());
+            return;
+        }
+        stopProgressiveRender();
+        latestPlan = plan;
+        InteractiveCanvasModel materializedModel = planned.model().materializedView(plan.nodes(), plan.connectors());
+        List<InteractiveCanvasNode> nodes = layeringPolicy.orderNodes(plan.nodes(), materializedModel);
+        surface.ensureWorkspaceContains(owner.semanticContentBounds());
+        renderProjection(planned.generation(), materializedModel, plan.connectors(), nodes, plan, preserveViewport);
     }
 
     private void renderProjection(
@@ -136,9 +150,10 @@ final class InteractiveCanvasRenderCoordinator {
             boolean preserveViewport
     ) {
         metricsTracker.beginPlan(plan, connectors.size() + nodes.size());
-        boolean progressive = BATCH_POLICY.requiresBatchedRender(connectors.size(), nodes.size())
-                || plan.culledNodeCount() > 0
-                || plan.culledConnectorCount() > 0;
+        // Virtualizar el modelo completo no vuelve grande la proyección visible.
+        // Solo se reparte en pulsos cuando lo que realmente se materializará supera
+        // el presupuesto; así diagramas medianos no muestran una construcción por capas.
+        boolean progressive = BATCH_POLICY.requiresBatchedRender(connectors.size(), nodes.size());
         if (progressive) {
             startProgressiveRender(sequence, model, connectors, nodes);
             return;
@@ -159,6 +174,7 @@ final class InteractiveCanvasRenderCoordinator {
         nodeVisualRegistry.clear();
         connectorVisualRegistry.clear();
         owner.configureConnectorLayerHitTestingForRender();
+        owner.beginConnectorLabelRenderPass(model);
         List<Node> connectorNodes = new ArrayList<>();
         List<Node> overlays = new ArrayList<>();
         overlays.add(selectionRectangle);
@@ -172,12 +188,18 @@ final class InteractiveCanvasRenderCoordinator {
             if (acquisition.reused()) reused++;
             addByLayer(node, acquisition.node(), backgroundNodes, foregroundNodes);
         }
-        for (InteractiveCanvasConnector connector : connectors) {
-            owner.addRenderedConnectorForRender(connector, model, connectorNodes, overlays);
+        if (surface.zoomFactor() < 0.55) {
+            connectorNodes.addAll(CanvasOverviewConnectorTileRenderer.render(
+                    connectors, model, owner.visibleCanvasBounds(), virtualizationPlanner.routeCache(),
+                    surface.zoomFactor(), adapter instanceof CanvasEmphasisPort port ? port : null));
+        } else {
+            for (InteractiveCanvasConnector connector : connectors) {
+                owner.addRenderedConnectorForRender(connector, model, connectorNodes, overlays);
+            }
         }
         overlays.addAll(owner.renderResizeHandlesForRender(model));
         surface.setLayeredContent(backgroundNodes, connectorNodes, foregroundNodes, overlays);
-        metricsTracker.recordPulse(System.nanoTime() - started, connectors.size() + nodes.size(), reused);
+        metricsTracker.recordPulse(System.nanoTime() - started, nodes.size(), connectors.size(), reused);
         owner.publishRenderMetrics(metricsTracker.snapshot());
     }
 
@@ -191,11 +213,7 @@ final class InteractiveCanvasRenderCoordinator {
             nodeVisualRegistry.clear();
             connectorVisualRegistry.clear();
             owner.configureConnectorLayerHitTestingForRender();
-            surface.layers().backgroundNodeLayer().getChildren().clear();
-            surface.layers().connectorLayer().getChildren().clear();
-            surface.layers().nodeLayer().getChildren().clear();
-            surface.layers().overlayLayer().getChildren().setAll(selectionRectangle);
-            surface.layers().livePreviewLayer().getChildren().clear();
+            owner.beginConnectorLabelRenderPass(model);
             progressiveSession = new ProgressiveSession(sequence, model, connectors, nodes);
             progressiveTimer.start();
         } catch (OutOfMemoryError error) {
@@ -216,10 +234,21 @@ final class InteractiveCanvasRenderCoordinator {
             return;
         }
         long started = System.nanoTime();
-        int processed = 0;
+        int processedNodes = 0;
+        int processedConnectors = 0;
         int reused = 0;
         try {
-            // Primero tarjetas cercanas al viewport: el usuario obtiene contenido útil antes que líneas.
+            if (!session.committed) {
+                surface.layers().backgroundNodeLayer().getChildren().clear();
+                surface.layers().connectorLayer().getChildren().clear();
+                surface.layers().nodeLayer().getChildren().clear();
+                surface.layers().overlayLayer().getChildren().setAll(selectionRectangle);
+                surface.layers().livePreviewLayer().getChildren().clear();
+                session.committed = true;
+            }
+            // Las tarjetas conservan prioridad, pero cada pulso intercala algunas relaciones:
+            // así las flechas no esperan a que termine por completo una vista grande.
+            boolean nodePulse = session.queue.hasNodes();
             if (session.queue.hasNodes()) {
                 List<Node> background = new ArrayList<>();
                 List<Node> foreground = new ArrayList<>();
@@ -230,26 +259,36 @@ final class InteractiveCanvasRenderCoordinator {
                     CanvasMaterializedNodePool.Acquisition acquisition = acquireNode(node, layout, session.model);
                     if (acquisition.reused()) reused++;
                     addByLayer(node, acquisition.node(), background, foreground);
-                    processed++;
+                    processedNodes++;
                 }
                 surface.layers().backgroundNodeLayer().getChildren().addAll(background);
                 surface.layers().nodeLayer().getChildren().addAll(foreground);
-            } else {
-                List<InteractiveCanvasConnector> pulseConnectors =
-                        session.queue.drainConnectors(BATCH_POLICY.connectorBatchSize());
-                if (!pulseConnectors.isEmpty()) {
-                    List<Node> connectorNodes = new ArrayList<>();
-                    List<Node> overlays = new ArrayList<>();
+            }
+            int connectorBudget = nodePulse
+                    ? Math.max(1, BATCH_POLICY.connectorBatchSize() / 3)
+                    : BATCH_POLICY.connectorBatchSize();
+            boolean overviewTiles = surface.zoomFactor() < 0.55;
+            List<InteractiveCanvasConnector> pulseConnectors = session.queue.drainConnectors(
+                    overviewTiles ? Integer.MAX_VALUE : connectorBudget);
+            if (!pulseConnectors.isEmpty()) {
+                List<Node> connectorNodes = new ArrayList<>();
+                List<Node> overlays = new ArrayList<>();
+                if (overviewTiles) {
+                    connectorNodes.addAll(CanvasOverviewConnectorTileRenderer.render(
+                            pulseConnectors, session.model, owner.visibleCanvasBounds(), virtualizationPlanner.routeCache(),
+                            surface.zoomFactor(), adapter instanceof CanvasEmphasisPort port ? port : null));
+                    processedConnectors += pulseConnectors.size();
+                } else {
                     for (InteractiveCanvasConnector connector : pulseConnectors) {
                         owner.addRenderedConnectorForRender(connector, session.model, connectorNodes, overlays);
-                        processed++;
+                        processedConnectors++;
                     }
-                    surface.layers().connectorLayer().getChildren().addAll(connectorNodes);
-                    surface.layers().overlayLayer().getChildren().addAll(overlays);
                 }
+                surface.layers().connectorLayer().getChildren().addAll(connectorNodes);
+                surface.layers().overlayLayer().getChildren().addAll(overlays);
             }
 
-            metricsTracker.recordPulse(System.nanoTime() - started, processed, reused);
+            metricsTracker.recordPulse(System.nanoTime() - started, processedNodes, processedConnectors, reused);
             owner.publishRenderMetrics(metricsTracker.snapshot());
             if (session.finished()) {
                 finishProgressiveRender(session);
@@ -296,6 +335,7 @@ final class InteractiveCanvasRenderCoordinator {
         String semanticFingerprint = adapter instanceof CanvasNodeRenderFingerprintPort fingerprintPort
                 ? fingerprintPort.renderFingerprintForNode(node.id())
                 : node.toString();
+        String emphasis = adapter instanceof CanvasEmphasisPort emphasisPort ? emphasisPort.emphasisFingerprint() : "";
         return semanticFingerprint + '|'
                 + Double.doubleToLongBits(layout.x()) + ','
                 + Double.doubleToLongBits(layout.y()) + ','
@@ -304,7 +344,7 @@ final class InteractiveCanvasRenderCoordinator {
                 + layout.visible() + '|'
                 + model.selection().isNodeSelected(node.id()) + '|'
                 + model.selection().selectedConnectorIds() + '|'
-                + style;
+                + style + '|' + emphasis;
     }
 
     private void addByLayer(
@@ -339,26 +379,13 @@ final class InteractiveCanvasRenderCoordinator {
         return Set.copyOf(result);
     }
 
-    private static CanvasVirtualizationSettings disabledVirtualizationSettings() {
-        return new CanvasVirtualizationSettings(
-                Integer.MAX_VALUE,
-                0.0,
-                0.34,
-                0.86,
-                Integer.MAX_VALUE,
-                Integer.MAX_VALUE,
-                Integer.MAX_VALUE,
-                Integer.MAX_VALUE,
-                Integer.MAX_VALUE,
-                Integer.MAX_VALUE);
-    }
-
     private static final class ProgressiveSession {
         private final long sequence;
         private final InteractiveCanvasModel model;
         private final CanvasProgressiveRenderQueue queue;
         private final int connectorCount;
         private final int nodeCount;
+        private boolean committed;
 
         private ProgressiveSession(
                 long sequence,

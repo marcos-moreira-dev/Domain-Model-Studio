@@ -76,6 +76,9 @@ final class CanvasResizeHandleLayer {
         handle.setCursor(Cursor.SE_RESIZE);
 
         Group group = new Group(hitTarget, handle);
+        CanvasInteractionTargetMetadata.mark(group, CanvasInteractionTargetKind.RESIZE_HANDLE);
+        CanvasInteractionTargetMetadata.mark(hitTarget, CanvasInteractionTargetKind.RESIZE_HANDLE);
+        CanvasInteractionTargetMetadata.mark(handle, CanvasInteractionTargetKind.RESIZE_HANDLE);
         group.setManaged(false);
         group.setCursor(Cursor.SE_RESIZE);
         group.setUserData(nodeId + ":resize-handle");

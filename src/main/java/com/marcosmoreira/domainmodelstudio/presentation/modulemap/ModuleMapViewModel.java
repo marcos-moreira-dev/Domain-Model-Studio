@@ -59,6 +59,9 @@ public final class ModuleMapViewModel {
     private final ObjectProperty<ModuleDependency> selectedDependency = new SimpleObjectProperty<>();
     private DiagramProject currentProject;
     private ModuleMapDocument currentDocument;
+    private ModuleMapDocument layoutDocument;
+    private String pendingDependencySourceId = "";
+    private boolean dependencyCreationActive;
     private final ProjectChangeSupport projectChangeSupport = new ProjectChangeSupport();
     private final VisualDiagramViewActions viewActions;
 
@@ -129,6 +132,7 @@ public final class ModuleMapViewModel {
     public boolean active() {
         return currentDocument != null && currentProject != null;
     }
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); }
 
     public NodeLayout layoutForModule(ModuleNode module) {
         Objects.requireNonNull(module, "module");
@@ -310,9 +314,11 @@ public final class ModuleMapViewModel {
             currentProject = visualLayoutService.ensureVisualLayout(Objects.requireNonNull(project, "project"));
             currentDocument = project.moduleMap()
                     .orElseGet(() -> ModuleMapDocument.blank(project.metadata().title()));
+            layoutDocument = currentDocument;
             refreshLists();
             selectedModule.set(modules.isEmpty() ? null : modules.get(0));
             selectedDependency.set(null);
+            cancelPendingDependencySilently();
         });
     }
 
@@ -320,11 +326,13 @@ public final class ModuleMapViewModel {
         projectChangeSupport.runLoading(() -> {
             currentProject = null;
             currentDocument = null;
+            layoutDocument = null;
             modules.clear();
             rootModules.clear();
             dependencies.clear();
             selectedModule.set(null);
             selectedDependency.set(null);
+            cancelPendingDependencySilently();
         });
     }
 
@@ -361,18 +369,41 @@ public final class ModuleMapViewModel {
         if (!ensureDocument("No hay mapa de módulos abierto.")) {
             return;
         }
-        ModuleNode source = selectedModule.get();
-        ModuleNode target = firstDifferentModule(source == null ? "" : source.id());
-        if (source == null || target == null) {
-            statusConsumer.accept("Crea al menos dos módulos para agregar dependencia.");
-            return;
+        dependencyCreationActive = true;
+        pendingDependencySourceId = "";
+        selectedDependency.set(null);
+        statusConsumer.accept("Agregar dependencia: selecciona el módulo origen.");
+    }
+    public boolean dependencyCreationActive() { return dependencyCreationActive; }
+    public boolean handlePendingDependencyModule(String moduleId) {
+        if (!dependencyCreationActive) return false;
+        ModuleNode module = modules.stream().filter(candidate -> candidate.id().equals(moduleId)).findFirst().orElse(null);
+        if (module == null) {
+            statusConsumer.accept("No existe el módulo seleccionado.");
+            return true;
+        }
+        if (pendingDependencySourceId.isBlank()) {
+            pendingDependencySourceId = module.id();
+            selectModuleById(module.id());
+            statusConsumer.accept("Origen seleccionado: " + module.displayName() + ". Selecciona el destino.");
+            return true;
         }
         try {
-            applyDocument(addDependencyUseCase.add(currentDocument, source.id(), target.id()), "Dependencia agregada.");
+            applyDocument(addDependencyUseCase.add(currentDocument, pendingDependencySourceId, module.id()), "Dependencia agregada.");
             selectLastDependency();
+            cancelPendingDependencySilently();
         } catch (IllegalArgumentException exception) {
             statusConsumer.accept("No se pudo agregar dependencia: " + exception.getMessage());
         }
+        return true;
+    }
+    public void cancelPendingDependency() {
+        if (dependencyCreationActive) statusConsumer.accept("Creación de dependencia cancelada.");
+        cancelPendingDependencySilently();
+    }
+    private void cancelPendingDependencySilently() {
+        dependencyCreationActive = false;
+        pendingDependencySourceId = "";
     }
 
     public void removeSelected() {
@@ -461,6 +492,18 @@ public final class ModuleMapViewModel {
         statusConsumer.accept("Mapa de módulos autoorganizado por jerarquía y dependencias.");
     }
 
+    public boolean applyReorganizedProject(DiagramProject expectedProject, DiagramProject reorganizedProject) {
+        if (currentProject != expectedProject || reorganizedProject == null) {
+            return false;
+        }
+        currentProject = reorganizedProject;
+        currentDocument = reorganizedProject.moduleMap().orElse(currentDocument);
+        layoutDocument = currentDocument;
+        notifyProjectChanged();
+        statusConsumer.accept("Mapa de módulos autoorganizado por jerarquía y dependencias.");
+        return true;
+    }
+
 
     public String moduleLabel(String moduleId) {
         return currentDocument == null ? moduleId : currentDocument.moduleById(moduleId)
@@ -489,18 +532,20 @@ public final class ModuleMapViewModel {
         if (currentProject == null) {
             throw new IllegalStateException("No hay proyecto activo para consultar layout visual.");
         }
+        if (layoutDocument == currentDocument) {
+            return;
+        }
         currentProject = visualLayoutService.ensureVisualLayout(currentProject);
+        layoutDocument = currentDocument;
     }
 
-    private ModuleNode firstDifferentModule(String moduleId) {
-        return modules.stream().filter(module -> !module.id().equals(moduleId)).findFirst().orElse(null);
-    }
 
     private void applyDocument(ModuleMapDocument updatedDocument, String statusMessage) {
         currentDocument = updatedDocument;
         refreshLists();
         if (currentProject != null) {
             currentProject = visualLayoutService.ensureVisualLayout(currentProject.withModuleMap(updatedDocument));
+            layoutDocument = updatedDocument;
             notifyProjectChanged();
         }
         statusConsumer.accept(statusMessage);

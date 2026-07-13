@@ -118,6 +118,15 @@ public final class ConnectorLayout {
         return connectorId;
     }
 
+    /** Copia la geometría bajo una identidad visual editable distinta. */
+    public ConnectorLayout withConnectorId(DiagramElementId updatedConnectorId) {
+        return new ConnectorLayout(
+                Objects.requireNonNull(updatedConnectorId, "El ID actualizado no puede ser null"),
+                sourceElementId, targetElementId, sourceAnchor, targetAnchor, pathKind, bendPoints,
+                sourceMarker, targetMarker, sourceMarkerOrientation, targetMarkerOrientation,
+                labelOffsetX, labelOffsetY, visible);
+    }
+
     public DiagramElementId sourceElementId() {
         return sourceElementId;
     }

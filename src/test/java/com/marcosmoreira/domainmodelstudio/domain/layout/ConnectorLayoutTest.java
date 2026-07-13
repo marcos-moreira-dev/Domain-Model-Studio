@@ -3,6 +3,7 @@ package com.marcosmoreira.domainmodelstudio.domain.layout;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -64,6 +65,19 @@ class ConnectorLayoutTest {
 
         assertEquals(ConnectorPathKind.ORTHOGONAL, connector.pathKind());
         assertEquals(2, connector.bendPoints().size());
+    }
+
+    @Test
+    void canMaterializeAProjectedRouteUnderItsEditableVisualIdentity() {
+        ConnectorLayout projected = ConnectorLayout.straight("source-route", "a", "b")
+                .withBendPoint(BendPoint.of(120, 160));
+
+        ConnectorLayout editable = projected.withConnectorId(DiagramElementId.of("visible-route"));
+
+        assertEquals("visible-route", editable.connectorId().value());
+        assertEquals(projected.bendPoints(), editable.bendPoints());
+        assertEquals(projected.sourceElementId(), editable.sourceElementId());
+        assertEquals(projected.targetElementId(), editable.targetElementId());
     }
 
 }

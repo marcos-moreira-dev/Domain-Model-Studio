@@ -56,6 +56,22 @@ public record CanvasVirtualizationSettings(
         );
     }
 
+    /** Presupuesto para grafos, comportamiento, arquitectura y demás lienzos especializados. */
+    public static CanvasVirtualizationSettings specializedCanvasDefaults() {
+        return new CanvasVirtualizationSettings(
+                150,
+                420.0,
+                0.34,
+                0.86,
+                72,
+                128,
+                210,
+                110,
+                240,
+                420
+        );
+    }
+
     public boolean shouldVirtualize(int nodeCount, int connectorCount) {
         return Math.max(0, nodeCount) + Math.max(0, connectorCount) >= activationElementThreshold;
     }

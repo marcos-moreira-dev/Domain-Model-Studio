@@ -19,6 +19,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Intera
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSelection;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.SelectedBendPoint;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionClipboardPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRelationshipCreationPort;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.ProjectVisualSelectionTransferService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -33,7 +34,8 @@ import java.util.Set;
  * <p>El documento de arquitectura conserva su semántica; las coordenadas, selección,
  * drag y puntos intermedios viven en {@code DiagramLayouts} mediante el ViewModel.</p>
  */
-public final class ArchitectureCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort, CanvasConnectorLabelPort, CanvasProjectStylePort {
+public final class ArchitectureCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort,
+        CanvasConnectorLabelPort, CanvasProjectStylePort, CanvasRelationshipCreationPort {
 
     private static final String NODE_PREFIX = "architecture-node:";
     private static final String EDGE_PREFIX = "architecture-edge:";
@@ -132,6 +134,13 @@ public final class ArchitectureCanvasAdapter implements InteractiveCanvasAdapter
         }
         viewModel.selectNodeById(nodeId);
     }
+
+    @Override public boolean relationshipCreationActive() { return viewModel.edgeCreationActive(); }
+    @Override public boolean handleRelationshipNodeClick(String elementId) {
+        String nodeId = rawIdAfterPrefix(elementId, NODE_PREFIX);
+        return !nodeId.isBlank() && viewModel.handlePendingEdgeNode(nodeId);
+    }
+    @Override public void cancelRelationshipCreation() { viewModel.cancelPendingEdgeCreation(); }
 
     @Override
     public void selectConnector(String connectorId, boolean additive) {

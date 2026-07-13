@@ -23,6 +23,8 @@ class DiagramSurfaceZoomSourceStructureTest {
                 "El zoom con rueda debe delegar a zoom anclado por punto de viewport.");
         assertTrue(source.contains("event.consume()"),
                 "La rueda de zoom no debe propagarse como scroll accidental del shell.");
+        assertTrue(source.contains("wheelZoomCommit.playFromStart()"),
+                "Una ráfaga de rueda debe consolidarse antes de recalcular el viewport.");
     }
 
     @Test

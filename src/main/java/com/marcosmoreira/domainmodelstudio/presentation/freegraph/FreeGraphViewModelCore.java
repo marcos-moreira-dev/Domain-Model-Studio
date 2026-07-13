@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.BooleanSupplier;
 import javafx.beans.property.ObjectProperty;
@@ -50,6 +51,7 @@ abstract class FreeGraphViewModelCore {
     protected final ObjectProperty<FreeGraphCanvasTool> activeCanvasTool = new SimpleObjectProperty<>(FreeGraphCanvasTool.SELECT);
     protected DiagramProject currentProject;
     protected FreeGraphDocument currentDocument;
+    private FreeGraphDocument layoutDocument;
     protected String pendingEdgeSourceNodeId = "";
     private final ProjectChangeSupport projectChangeSupport = new ProjectChangeSupport();
     private final VisualDiagramViewActions viewActions;
@@ -111,6 +113,12 @@ abstract class FreeGraphViewModelCore {
     }
     public String pendingEdgeSourceNodeId() {
         return pendingEdgeSourceNodeId;
+    }
+    public void cancelPendingEdgeCreation() {
+        if (activeCanvasTool.get() == FreeGraphCanvasTool.ADD_EDGE || !pendingEdgeSourceNodeId.isBlank()) {
+            pendingEdgeSourceNodeId = "";
+            statusConsumer.accept("Creación de relación cancelada.");
+        }
     }
     public void activateCanvasTool(FreeGraphCanvasTool tool) {
         FreeGraphCanvasTool safeTool = tool == null ? FreeGraphCanvasTool.SELECT : tool;
@@ -222,6 +230,7 @@ abstract class FreeGraphViewModelCore {
             currentProject = visualLayoutService.ensureVisualLayout(safeProject);
             currentDocument = safeProject.freeGraph()
                     .orElseGet(() -> FreeGraphDocument.blank(safeProject.metadata().title()));
+            layoutDocument = currentDocument;
             refreshLists();
             selectedNode.set(nodes.isEmpty() ? null : nodes.get(0));
             selectedEdge.set(null);
@@ -232,6 +241,7 @@ abstract class FreeGraphViewModelCore {
         projectChangeSupport.runLoading(() -> {
             currentProject = null;
             currentDocument = null;
+            layoutDocument = null;
             nodes.clear();
             edges.clear();
             selectedNode.set(null);
@@ -255,6 +265,11 @@ abstract class FreeGraphViewModelCore {
         } catch (IllegalArgumentException exception) {
             statusConsumer.accept("No se pudo mover nodo: " + exception.getMessage());
         }
+    }
+    public void moveNodesBy(Set<DiagramElementId> layoutIds, double deltaX, double deltaY) {
+        if (!ensureProjectForLayout("No hay grafo abierto para mover elementos.")) return;
+        currentProject = visualLayoutService.moveNodesBy(currentProject, layoutIds, deltaX, deltaY);
+        notifyProjectChanged(); statusConsumer.accept("Selección movida.");
     }
     public boolean reorderSelectedElement(VisualLayerOrderCommand command) {
         if (viewActions.reorderSelectedVisualComment(command)) {
@@ -342,6 +357,7 @@ abstract class FreeGraphViewModelCore {
         refreshLists();
         if (currentProject != null) {
             currentProject = visualLayoutService.ensureVisualLayout(currentProject.withFreeGraph(updatedDocument));
+            layoutDocument = updatedDocument;
             notifyProjectChanged();
         }
         statusConsumer.accept(statusMessage);
@@ -361,9 +377,6 @@ abstract class FreeGraphViewModelCore {
             selectedEdge.set(edges.get(edges.size() - 1));
             selectedNode.set(null);
         }
-    }
-    protected FreeGraphNode firstDifferentNode(String nodeId) {
-        return nodes.stream().filter(node -> !node.id().equals(nodeId)).findFirst().orElse(null);
     }
     protected boolean restoreNodeSelection(String nodeId) {
         for (FreeGraphNode node : nodes) {
@@ -389,17 +402,24 @@ abstract class FreeGraphViewModelCore {
         if (currentProject == null) {
             throw new IllegalStateException("No hay proyecto activo para consultar layout visual.");
         }
+        if (layoutDocument == currentDocument) {
+            return;
+        }
         currentProject = visualLayoutService.ensureVisualLayout(currentProject);
+        layoutDocument = currentDocument;
     }
     protected void notifyProjectChanged() {
         projectChangeSupport.notifyChanged(currentProject);
+    }
+    protected void markLayoutCurrent() {
+        layoutDocument = currentDocument;
     }
     protected boolean ensureProjectForLayout(String message) {
         if (currentProject == null || currentDocument == null) {
             statusConsumer.accept(message);
             return false;
         }
-        currentProject = visualLayoutService.ensureVisualLayout(currentProject);
+        ensureCurrentLayout();
         return true;
     }
     protected boolean ensureDocument(String message) {

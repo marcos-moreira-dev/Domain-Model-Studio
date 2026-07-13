@@ -5,8 +5,10 @@ import com.marcosmoreira.domainmodelstudio.domain.logicalbusinessgraph.LogicalBu
 import com.marcosmoreira.domainmodelstudio.domain.logicalbusinessgraph.LogicalBusinessGraphNodeKind;
 import com.marcosmoreira.domainmodelstudio.domain.logicalbusinessgraph.LogicalBusinessGraphRelationKind;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
@@ -28,6 +30,8 @@ final class LogicalBusinessGraphAccordionTabs {
     private final VBox edgeSections = new VBox(6);
     private final Set<LogicalBusinessGraphNodeKind> expandedNodeKinds = new LinkedHashSet<>();
     private final Set<LogicalBusinessGraphRelationKind> expandedRelationKinds = new LinkedHashSet<>();
+    private final Map<String, Button> nodeButtons = new LinkedHashMap<>();
+    private final Map<String, Button> edgeButtons = new LinkedHashMap<>();
 
     LogicalBusinessGraphAccordionTabs(LogicalBusinessGraphViewModel viewModel, Runnable refreshCanvas) {
         this.viewModel = viewModel;
@@ -51,8 +55,8 @@ final class LogicalBusinessGraphAccordionTabs {
         edgeSearch.textProperty().addListener((observable, previous, current) -> refreshEdgeSections());
         viewModel.nodes().addListener((javafx.collections.ListChangeListener<LogicalBusinessGraphNode>) change -> refreshNodeSections());
         viewModel.edges().addListener((javafx.collections.ListChangeListener<LogicalBusinessGraphEdge>) change -> refreshEdgeSections());
-        viewModel.selectedNodeProperty().addListener((observable, previous, current) -> refreshNodeSections());
-        viewModel.selectedEdgeProperty().addListener((observable, previous, current) -> refreshEdgeSections());
+        viewModel.selectedNodeProperty().addListener((observable, previous, current) -> updateNodeSelectionStyles());
+        viewModel.selectedEdgeProperty().addListener((observable, previous, current) -> updateEdgeSelectionStyles());
     }
 
     void refresh() {
@@ -62,6 +66,7 @@ final class LogicalBusinessGraphAccordionTabs {
 
     private void refreshNodeSections() {
         nodeSections.getChildren().clear();
+        nodeButtons.clear();
         String query = normalizedQuery(nodeSearch);
         boolean searchActive = !query.isBlank();
         boolean firstVisible = true;
@@ -86,6 +91,7 @@ final class LogicalBusinessGraphAccordionTabs {
 
     private void refreshEdgeSections() {
         edgeSections.getChildren().clear();
+        edgeButtons.clear();
         String query = normalizedQuery(edgeSearch);
         boolean searchActive = !query.isBlank();
         boolean firstVisible = true;
@@ -135,6 +141,7 @@ final class LogicalBusinessGraphAccordionTabs {
 
     private Button nodeButton(LogicalBusinessGraphNode node) {
         Button button = navigationButton(node.code() + " - " + node.title(), "logical-business-graph-node-button");
+        nodeButtons.put(node.code(), button);
         if (node.equals(viewModel.selectedNodeProperty().get())) {
             button.getStyleClass().add("selected");
         }
@@ -149,6 +156,7 @@ final class LogicalBusinessGraphAccordionTabs {
     private Button edgeButton(LogicalBusinessGraphEdge edge) {
         Button button = navigationButton(edge.id() + " - " + viewModel.nodeLabel(edge.sourceCode()) + " -> "
                 + viewModel.nodeLabel(edge.targetCode()), "logical-business-graph-edge-button");
+        edgeButtons.put(edge.id(), button);
         if (edge.equals(viewModel.selectedEdgeProperty().get())) {
             button.getStyleClass().add("selected");
         }
@@ -158,6 +166,21 @@ final class LogicalBusinessGraphAccordionTabs {
             refreshCanvas.run();
         });
         return button;
+    }
+
+    private void updateNodeSelectionStyles() {
+        LogicalBusinessGraphNode selected = viewModel.selectedNodeProperty().get();
+        nodeButtons.forEach((code, button) -> setSelected(button, selected != null && selected.code().equals(code)));
+    }
+
+    private void updateEdgeSelectionStyles() {
+        LogicalBusinessGraphEdge selected = viewModel.selectedEdgeProperty().get();
+        edgeButtons.forEach((id, button) -> setSelected(button, selected != null && selected.id().equals(id)));
+    }
+
+    private static void setSelected(Button button, boolean selected) {
+        if (selected && !button.getStyleClass().contains("selected")) button.getStyleClass().add("selected");
+        if (!selected) button.getStyleClass().remove("selected");
     }
 
     private Button navigationButton(String text, String styleClass) {

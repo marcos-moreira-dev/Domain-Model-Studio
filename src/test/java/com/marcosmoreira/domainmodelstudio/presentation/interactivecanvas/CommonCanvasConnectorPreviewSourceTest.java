@@ -21,11 +21,13 @@ class CommonCanvasConnectorPreviewSourceTest {
         assertTrue(surface.contains("new CanvasConnectorDragPreviewLayer"),
                 "La superficie común conserva la capa auxiliar de conectores temporales para compatibilidad visual.");
         assertTrue(coordinator.contains("nodeDragController.dragTo(canvasPoint.getX(), canvasPoint.getY())"),
-                "El arrastre en tiempo real debe actualizar el layout durante MOUSE_DRAGGED.");
+                "UML Clases debe conservar su ruta viva estable.");
+        assertTrue(coordinator.contains("connectorPreviewLayer.show"),
+                "Los diagramas especializados deben dibujar conectores temporales sin persistir por píxel.");
         assertTrue(coordinator.contains("refreshPreservingViewport.run()"),
                 "El canvas debe refrescar conectores y labels mientras el nodo se desplaza.");
         assertTrue(coordinator.contains("connectorPreviewLayer.clear()"),
-                "El preview diferido debe limpiarse cuando el modo vigente es arrastre real en layout.");
+                "El preview diferido debe limpiarse al cerrar el gesto.");
         assertTrue(preview.contains("CanvasConnectorGeometry.edgeToEdgePoints"),
                 "La capa auxiliar debe conservar la misma geometría básica de conectores del canvas común.");
         assertTrue(preview.contains("layout.translatedBy(deltaX, deltaY)"),

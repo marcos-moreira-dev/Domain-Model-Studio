@@ -1,5 +1,4 @@
 package com.marcosmoreira.domainmodelstudio.presentation.screenflow;
-
 import com.marcosmoreira.domainmodelstudio.application.screenflow.AddScreenTransitionUseCase;
 import com.marcosmoreira.domainmodelstudio.application.screenflow.AddScreenUseCase;
 import com.marcosmoreira.domainmodelstudio.application.screenflow.RemoveScreenFlowItemUseCase;
@@ -38,10 +37,8 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualNodeSizeViewModelSupport;
-
 /** ViewModel del flujo visual de pantallas. */
 public final class ScreenFlowViewModel {
-
     private final AddScreenUseCase addScreenUseCase;
     private final AddScreenTransitionUseCase addTransitionUseCase;
     private final UpdateScreenUseCase updateScreenUseCase;
@@ -56,9 +53,10 @@ public final class ScreenFlowViewModel {
     private final ObjectProperty<ScreenTransition> selectedTransition = new SimpleObjectProperty<>();
     private DiagramProject currentProject;
     private ScreenFlowDocument currentDocument;
+    private boolean transitionCreationActive;
+    private String pendingTransitionSourceId = "";
     private final ProjectChangeSupport projectChangeSupport = new ProjectChangeSupport();
     private final VisualDiagramViewActions viewActions;
-
     public ScreenFlowViewModel(
             AddScreenUseCase addScreenUseCase,
             AddScreenTransitionUseCase addTransitionUseCase,
@@ -77,7 +75,6 @@ public final class ScreenFlowViewModel {
         this.statusConsumer = Objects.requireNonNull(statusConsumer, "statusConsumer");
         this.viewActions = VisualDiagramViewActions.forGenericDiagram(this::active, this.statusConsumer, "El flujo de pantallas todavía no tiene una vista PNG registrada.");
     }
-
     public void registerProjectChangeListener(Consumer<DiagramProject> listener) {
         projectChangeSupport.registerProjectChangeListener(listener);
     }
@@ -94,20 +91,18 @@ public final class ScreenFlowViewModel {
     public boolean deleteSelectedBendPoint() { return viewActions.deleteSelectedBendPoint(); }
     public void activateVisualCommentTool() { viewActions.activateVisualCommentTool(); }
     public void exportVisualAsPng(Path targetFile) throws IOException { viewActions.exportVisualAsPng(targetFile); }
-
     public ObservableList<ScreenNode> screens() { return screens; }
     public ObservableList<ScreenTransition> transitions() { return transitions; }
     public ObjectProperty<ScreenNode> selectedScreenProperty() { return selectedScreen; }
     public ObjectProperty<ScreenTransition> selectedTransitionProperty() { return selectedTransition; }
     public DiagramProject currentProject() { return currentProject; }
     public ScreenFlowDocument currentDocument() { return currentDocument; }
-
     public boolean active() {
         return currentProject != null
                 && DiagramTypeId.SCREEN_FLOW.equals(currentProject.metadata().diagramTypeId())
                 && currentDocument != null;
     }
-
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); }
     public boolean resizeSelectedElement(VisualNodeSizeCommand command) {
         if (viewActions.resizeSelectedVisualComment(command)) {
             viewActions.refreshDiagramView();
@@ -123,7 +118,6 @@ public final class ScreenFlowViewModel {
         }
         return resized;
     }
-
     public void loadProject(DiagramProject project) {
         projectChangeSupport.runLoading(() -> {
             currentProject = visualLayoutService.ensureVisualLayout(Objects.requireNonNull(project, "project"));
@@ -132,9 +126,9 @@ public final class ScreenFlowViewModel {
             refresh();
             selectedScreen.set(screens.isEmpty() ? null : screens.get(0));
             selectedTransition.set(null);
+            cancelPendingTransitionSilently();
         });
     }
-
     public void clear() {
         projectChangeSupport.runLoading(() -> {
             currentProject = null;
@@ -143,9 +137,9 @@ public final class ScreenFlowViewModel {
             transitions.clear();
             selectedScreen.set(null);
             selectedTransition.set(null);
+            cancelPendingTransitionSilently();
         });
     }
-
     public void addScreen() {
         if (!ensureDocument("No hay flujo de pantallas abierto.")) {
             return;
@@ -160,7 +154,6 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo agregar pantalla: " + exception.getMessage());
         }
     }
-
     public void addTransition() {
         if (!ensureDocument("No hay flujo de pantallas abierto.")) {
             return;
@@ -169,23 +162,44 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("Crea al menos dos pantallas para agregar transición.");
             return;
         }
-        ScreenNode selected = selectedScreen.get();
-        String source = selected == null ? screens.get(0).id() : selected.id();
-        String target = screens.stream()
-                .filter(screen -> !screen.id().equals(source))
-                .findFirst()
-                .orElse(screens.get(0))
-                .id();
+        transitionCreationActive = true;
+        pendingTransitionSourceId = "";
+        selectedTransition.set(null);
+        statusConsumer.accept("Agregar transición: selecciona la pantalla origen.");
+    }
+    public boolean transitionCreationActive() { return transitionCreationActive; }
+    public boolean handlePendingTransitionScreen(String screenId) {
+        if (!transitionCreationActive) return false;
+        ScreenNode screen = screens.stream().filter(candidate -> candidate.id().equals(screenId)).findFirst().orElse(null);
+        if (screen == null) {
+            statusConsumer.accept("No existe la pantalla seleccionada.");
+            return true;
+        }
+        if (pendingTransitionSourceId.isBlank()) {
+            pendingTransitionSourceId = screen.id();
+            selectScreenById(screen.id());
+            statusConsumer.accept("Origen seleccionado: " + screen.displayName() + ". Selecciona el destino.");
+            return true;
+        }
         try {
-            applyDocument(addTransitionUseCase.add(currentDocument, source, target), "Transición agregada.");
+            applyDocument(addTransitionUseCase.add(currentDocument, pendingTransitionSourceId, screen.id()), "Transición agregada.");
             if (!transitions.isEmpty()) {
                 selectedTransition.set(transitions.get(transitions.size() - 1));
             }
+            cancelPendingTransitionSilently();
         } catch (IllegalArgumentException exception) {
             statusConsumer.accept("No se pudo agregar transición: " + exception.getMessage());
         }
+        return true;
     }
-
+    public void cancelPendingTransition() {
+        if (transitionCreationActive) statusConsumer.accept("Creación de transición cancelada.");
+        cancelPendingTransitionSilently();
+    }
+    private void cancelPendingTransitionSilently() {
+        transitionCreationActive = false;
+        pendingTransitionSourceId = "";
+    }
     public void removeSelected() {
         if (!ensureDocument("No hay flujo de pantallas abierto.")) {
             return;
@@ -207,7 +221,6 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo eliminar: " + exception.getMessage());
         }
     }
-
     public void applyScreenChanges(
             String name,
             ScreenKind kind,
@@ -228,7 +241,6 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo actualizar pantalla: " + exception.getMessage());
         }
     }
-
     public void applyTransitionChanges(
             ScreenNode source,
             ScreenNode target,
@@ -253,14 +265,12 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo actualizar transición: " + exception.getMessage());
         }
     }
-
     public NodeLayout layoutForScreen(ScreenNode screen) {
         Objects.requireNonNull(screen, "screen");
         ensureCurrentLayout();
         return visualLayoutService.nodeLayout(currentProject, VisualElementLayoutIds.screen(screen.id()))
                 .orElseThrow(() -> new IllegalStateException("No existe layout para la pantalla: " + screen.id()));
     }
-
     public Optional<ConnectorLayout> layoutForConnector(DiagramElementId connectorId) {
         Objects.requireNonNull(connectorId, "connectorId");
         if (currentProject == null || currentDocument == null) {
@@ -269,7 +279,6 @@ public final class ScreenFlowViewModel {
         ensureCurrentLayout();
         return visualLayoutService.connectorLayout(currentProject, connectorId);
     }
-
     public void selectScreenById(String screenId) {
         if (screenId == null || screenId.isBlank()) {
             return;
@@ -279,7 +288,6 @@ public final class ScreenFlowViewModel {
             selectedTransition.set(null);
         }
     }
-
     public void selectTransitionById(String transitionId) {
         if (transitionId == null || transitionId.isBlank()) {
             return;
@@ -289,12 +297,10 @@ public final class ScreenFlowViewModel {
             selectedScreen.set(null);
         }
     }
-
     public void clearPropertySelection() {
         selectedScreen.set(null);
         selectedTransition.set(null);
     }
-
     public Optional<Integer> addConnectorBendPoint(DiagramElementId connectorId, double x, double y) {
         if (!ensureProjectForLayout("No hay flujo de pantallas abierto.")) {
             return Optional.empty();
@@ -310,7 +316,6 @@ public final class ScreenFlowViewModel {
             return Optional.empty();
         }
     }
-
     public void moveConnectorBendPointTo(DiagramElementId connectorId, int bendPointIndex, double x, double y) {
         if (!ensureProjectForLayout("No hay flujo de pantallas abierto.")) {
             return;
@@ -323,7 +328,6 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo mover punto intermedio: " + exception.getMessage());
         }
     }
-
     public void moveConnectorLabelBy(DiagramElementId connectorId, double deltaX, double deltaY) {
         Objects.requireNonNull(connectorId, "connectorId");
         if (currentProject != null) {
@@ -331,7 +335,6 @@ public final class ScreenFlowViewModel {
             notifyProjectChanged();
         }
     }
-
     public void removeConnectorBendPoint(DiagramElementId connectorId, int bendPointIndex) {
         if (!ensureProjectForLayout("No hay flujo de pantallas abierto.")) {
             return;
@@ -344,7 +347,6 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo eliminar punto intermedio: " + exception.getMessage());
         }
     }
-
     public void moveScreenTo(String screenId, double x, double y) {
         if (!ensureProjectForLayout("No hay flujo de pantallas abierto.")) {
             return;
@@ -357,7 +359,7 @@ public final class ScreenFlowViewModel {
             statusConsumer.accept("No se pudo mover pantalla: " + exception.getMessage());
         }
     }
-
+    public void moveScreensBy(java.util.Set<DiagramElementId> ids, double dx, double dy) { if (!ensureProjectForLayout("No hay flujo abierto.")) return; currentProject = visualLayoutService.moveNodesBy(currentProject, ids, dx, dy); notifyProjectChanged(); statusConsumer.accept("Selección movida."); }
     public boolean reorderSelectedElement(VisualLayerOrderCommand command) {
         if (viewActions.reorderSelectedVisualComment(command)) {
             viewActions.refreshDiagramView();
@@ -378,7 +380,6 @@ public final class ScreenFlowViewModel {
         }
         return reordered;
     }
-
     public ScreenFlowValidationResult validateDocument() {
         if (!ensureDocument("No hay flujo de pantallas abierto.")) {
             return ScreenFlowValidationResult.warnings(List.of("No hay flujo de pantallas abierto."));
@@ -387,7 +388,6 @@ public final class ScreenFlowViewModel {
         statusConsumer.accept(result.summary());
         return result;
     }
-
     private boolean ensureDocument(String message) {
         if (currentDocument == null) {
             statusConsumer.accept(message);
@@ -395,7 +395,6 @@ public final class ScreenFlowViewModel {
         }
         return true;
     }
-
     private void applyDocument(ScreenFlowDocument document, String status) {
         currentDocument = Objects.requireNonNull(document, "document");
         refresh();
@@ -405,13 +404,11 @@ public final class ScreenFlowViewModel {
         }
         statusConsumer.accept(status);
     }
-
     private void ensureCurrentLayout() {
         if (currentProject != null) {
             currentProject = visualLayoutService.ensureVisualLayout(currentProject);
         }
     }
-
     private boolean ensureProjectForLayout(String message) {
         if (currentProject == null || currentDocument == null) {
             statusConsumer.accept(message);
@@ -420,7 +417,6 @@ public final class ScreenFlowViewModel {
         ensureCurrentLayout();
         return true;
     }
-
     public void patchCurrentProject(java.util.function.UnaryOperator<DiagramProject> patch, String statusMessage) {
         VisualProjectPatchSupport.apply(
                 currentProject,
@@ -434,16 +430,13 @@ public final class ScreenFlowViewModel {
     private void notifyProjectChanged() {
         projectChangeSupport.notifyChanged(currentProject);
     }
-
     private void refresh() {
         screens.setAll(currentDocument == null ? List.of() : currentDocument.screens());
         transitions.setAll(currentDocument == null ? List.of() : currentDocument.transitions());
     }
-
     private void selectScreen(String id) {
         selectedScreen.set(screens.stream().filter(screen -> screen.id().equals(id)).findFirst().orElse(null));
     }
-
     private void selectTransition(String id) {
         selectedTransition.set(transitions.stream().filter(transition -> transition.id().equals(id)).findFirst().orElse(null));
     }

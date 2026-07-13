@@ -14,8 +14,8 @@ public record InteractiveCanvasRenderBatchPolicy(
 ) {
 
     private static final int DEFAULT_IMMEDIATE_ELEMENT_LIMIT = 220;
-    private static final int DEFAULT_CONNECTOR_BATCH_SIZE = 48;
-    private static final int DEFAULT_NODE_BATCH_SIZE = 36;
+    private static final int DEFAULT_CONNECTOR_BATCH_SIZE = 24;
+    private static final int DEFAULT_NODE_BATCH_SIZE = 28;
 
     public InteractiveCanvasRenderBatchPolicy {
         requirePositive(immediateElementLimit, "immediateElementLimit");

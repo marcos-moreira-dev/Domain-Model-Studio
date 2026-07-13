@@ -373,6 +373,11 @@
     -fx-font-size: 11px;
     -fx-font-weight: 600;
 }
+.behavior-canvas-primitive-title-system-boundary {
+    -fx-background-color: rgba(255,255,255,0.96);
+    -fx-padding: 3 7 3 7;
+    -fx-text-fill: #111827;
+}
 .behavior-canvas-primitive-title-initial-state,
 .behavior-canvas-primitive-title-final-state,
 .behavior-canvas-primitive-title-start-event,

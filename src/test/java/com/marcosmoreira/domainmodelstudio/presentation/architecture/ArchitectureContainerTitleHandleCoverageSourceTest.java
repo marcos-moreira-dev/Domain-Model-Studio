@@ -17,7 +17,8 @@ class ArchitectureContainerTitleHandleCoverageSourceTest {
 
         assertTrue(renderKit.contains("interactive-canvas-handle-only-node"),
                 "El grupo del contenedor debe avisar que solo su handle captura drag.");
-        assertTrue(coordinator.contains("rendered.setPickOnBounds(!handleOnlyDrag(rendered))"),
+        assertTrue(coordinator.contains("if (handleOnlyDrag(rendered))"));
+        assertTrue(coordinator.contains("rendered.setPickOnBounds(false)"),
                 "El coordinador no debe volver a hacer draggable todo el rectángulo transparente.");
     }
 

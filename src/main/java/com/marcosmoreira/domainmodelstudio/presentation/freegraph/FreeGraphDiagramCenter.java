@@ -10,6 +10,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ViewportFi
 import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ZoomableDiagramSurface;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasPngExporter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSurfaceView;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRenderStatusReporter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualCommentCanvasAdapter;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualCommentRenderKit;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
@@ -39,6 +40,7 @@ final class FreeGraphDiagramCenter {
         this.canvasAdapter = new VisualCommentCanvasAdapter(new FreeGraphCanvasAdapter(viewModel));
         this.renderKit = new VisualCommentRenderKit(new FreeGraphRenderKit());
         this.surfaceView = new InteractiveCanvasSurfaceView(canvasAdapter, renderKit, surface);
+        this.surfaceView.onRenderMetricsChanged(new CanvasRenderStatusReporter(viewModel::reportRenderStatus));
         this.pngExporter = new InteractiveCanvasPngExporter(canvasAdapter, renderKit, "free-graph-export-surface", this::exportHeaderMetadata);
         this.toolBar = new FreeGraphCanvasToolBar(viewModel);
         build();

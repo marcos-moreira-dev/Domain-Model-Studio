@@ -15,7 +15,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import com.marcosmoreira.domainmodelstudio.presentation.workbench.WorkbenchPanelSupport;
 
 /** Panel izquierdo de C4/despliegue montado como slot común. */
 final class ArchitectureStructurePanel {
@@ -57,7 +56,7 @@ final class ArchitectureStructurePanel {
         tabs.getTabs().add(tab("Elementos", nodeList));
         tabs.getTabs().add(tab("Relaciones", edgeList));
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        root.getChildren().addAll(help, WorkbenchPanelSupport.emptySelectionCard("un nodo o una relación"), tabs);
+        root.getChildren().addAll(help, tabs);
     }
 
     private void bindViewModel() {

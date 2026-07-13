@@ -20,7 +20,8 @@ import java.util.function.UnaryOperator;
 public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapter, CanvasProjectStylePort,
         CanvasBackgroundClickPort, CanvasResizePort, CanvasConnectorLabelPort, CanvasConnectorHitTestPort,
         CanvasConnectorMovePort, CanvasDragPreviewPort, CanvasLivePreviewPort, CanvasSelectionClipboardPort,
-        CanvasRenderFailurePort, CanvasNodeDoubleClickPort, CanvasVisualCommentPort, CanvasVirtualizationPort, CanvasNodeRenderFingerprintPort {
+        CanvasRenderFailurePort, CanvasNodeDoubleClickPort, CanvasVisualCommentPort, CanvasVirtualizationPort,
+        CanvasNodeRenderFingerprintPort, CanvasRelationshipCreationPort, CanvasEmphasisPort {
     private final InteractiveCanvasAdapter delegate;
     private final CanvasProjectStylePort projectPort;
     private final VisualCommentProjectService commentService = new VisualCommentProjectService();
@@ -87,15 +88,12 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
                 "Tamano de nota visual actualizado.");
         return true;
     }
-    @Override
-    public DiagramTypeId diagramTypeId() { return delegate.diagramTypeId(); }
-    @Override
-    public CanvasVirtualizationSettings virtualizationSettings() {
+    @Override public DiagramTypeId diagramTypeId() { return delegate.diagramTypeId(); }
+    @Override public CanvasVirtualizationSettings virtualizationSettings() {
         return delegate instanceof CanvasVirtualizationPort port
-                ? port.virtualizationSettings() : CanvasVirtualizationSettings.unbounded();
+                ? port.virtualizationSettings() : CanvasVirtualizationSettings.specializedCanvasDefaults();
     }
-    @Override
-    public String renderFingerprintForNode(String nodeId) {
+    @Override public String renderFingerprintForNode(String nodeId) {
         if (isVisualComment(nodeId)) {
             return nodes().stream().filter(node -> node.id().equals(nodeId)).findFirst()
                     .map(Object::toString).orElse(nodeId);
@@ -104,8 +102,7 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
                 ? port.renderFingerprintForNode(nodeId)
                 : nodeId;
     }
-    @Override
-    public List<InteractiveCanvasNode> nodes() {
+    @Override public List<InteractiveCanvasNode> nodes() {
         List<InteractiveCanvasNode> result = new ArrayList<>(delegate.nodes());
         DiagramProject project = currentStyleProject();
         if (project == null) {
@@ -125,10 +122,8 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
         }
         return result;
     }
-    @Override
-    public List<InteractiveCanvasConnector> connectors() { return delegate.connectors(); }
-    @Override
-    public Optional<NodeLayout> layoutForNode(String elementId) {
+    @Override public List<InteractiveCanvasConnector> connectors() { return delegate.connectors(); }
+    @Override public Optional<NodeLayout> layoutForNode(String elementId) {
         if (isVisualComment(elementId)) {
             DiagramProject project = currentStyleProject();
             if (project == null) {
@@ -138,28 +133,24 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
         }
         return delegate.layoutForNode(elementId);
     }
-    @Override
-    public Optional<ConnectorLayout> layoutForConnector(String connectorId) { return delegate.layoutForConnector(connectorId); }
-    @Override
-    public CanvasBounds contentBounds() {
+    @Override public Optional<ConnectorLayout> layoutForConnector(String connectorId) { return delegate.layoutForConnector(connectorId); }
+    @Override public CanvasBounds contentBounds() {
         CanvasBounds bounds = delegate.contentBounds();
         for (String commentId : commentLayoutIds()) {
             bounds = CanvasBounds.union(bounds, layoutForNode(commentId).map(CanvasBounds::from).orElse(null));
         }
         return bounds == null ? CanvasBounds.of(0.0, 0.0, 880.0, 600.0) : bounds;
     }
-    @Override
-    public InteractiveCanvasSelection selection() {
+    @Override public InteractiveCanvasSelection selection() {
         InteractiveCanvasSelection base = delegate.selection();
         if (selectedCommentIds.isEmpty()) {
             return base;
         }
         Set<String> nodes = new LinkedHashSet<>(base.selectedNodeIds());
         nodes.addAll(selectedCommentIds);
-        return new InteractiveCanvasSelection(nodes, base.selectedConnectorIds(), base.selectedBendPoint().orElse(null));
+        return InteractiveCanvasSelection.of(nodes, base.selectedConnectorIds(), base.selectedBendPoints());
     }
-    @Override
-    public void selectNode(String elementId, boolean additive) {
+    @Override public void selectNode(String elementId, boolean additive) {
         if (isVisualComment(elementId)) {
             if (!additive) {
                 delegate.clearSelection();
@@ -177,17 +168,14 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
         }
         delegate.selectNode(elementId, additive);
     }
-    @Override
-    public void selectConnector(String connectorId, boolean additive) {
+    @Override public void selectConnector(String connectorId, boolean additive) {
         if (!additive) {
             selectedCommentIds.clear();
         }
         delegate.selectConnector(connectorId, additive);
     }
-    @Override
-    public void selectNodesInside(CanvasBounds selectionBounds, boolean additive) { selectElementsInside(selectionBounds, additive); }
-    @Override
-    public void selectElementsInside(CanvasBounds selectionBounds, boolean additive) {
+    @Override public void selectNodesInside(CanvasBounds selectionBounds, boolean additive) { selectElementsInside(selectionBounds, additive); }
+    @Override public void selectElementsInside(CanvasBounds selectionBounds, boolean additive) {
         if (!additive) {
             selectedCommentIds.clear();
         }
@@ -198,10 +186,34 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
             }
         }
     }
-    @Override
-    public void clearSelection() { selectedCommentIds.clear(); delegate.clearSelection(); }
-    @Override
-    public void moveNode(String elementId, double x, double y) {
+    @Override public void clearSelection() { selectedCommentIds.clear(); delegate.clearSelection(); }
+    @Override public boolean relationshipCreationActive() {
+        return delegate instanceof CanvasRelationshipCreationPort port && port.relationshipCreationActive();
+    }
+    @Override public boolean handleRelationshipNodeClick(String nodeId) {
+        return !isVisualComment(nodeId)
+                && delegate instanceof CanvasRelationshipCreationPort port
+                && port.handleRelationshipNodeClick(nodeId);
+    }
+    @Override public void cancelRelationshipCreation() {
+        if (delegate instanceof CanvasRelationshipCreationPort port) {
+            port.cancelRelationshipCreation();
+        }
+    }
+    @Override public double opacityForNode(String nodeId) {
+        return isVisualComment(nodeId) ? 1.0 : delegate instanceof CanvasEmphasisPort port ? port.opacityForNode(nodeId) : 1.0;
+    }
+    @Override public double opacityForConnector(String connectorId) {
+        return delegate instanceof CanvasEmphasisPort port ? port.opacityForConnector(connectorId) : 1.0;
+    }
+    @Override public CanvasNodeEmphasis emphasisForNode(String nodeId) {
+        return isVisualComment(nodeId) ? CanvasNodeEmphasis.NONE
+                : delegate instanceof CanvasEmphasisPort port ? port.emphasisForNode(nodeId) : CanvasNodeEmphasis.NONE;
+    }
+    @Override public String emphasisFingerprint() {
+        return delegate instanceof CanvasEmphasisPort port ? port.emphasisFingerprint() : "";
+    }
+    @Override public void moveNode(String elementId, double x, double y) {
         if (isVisualComment(elementId)) {
             patchStyleProject(project -> commentService.moveCommentTo(project, elementId, x, y), "Nota visual movida.");
             markDirty();
@@ -209,8 +221,7 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
         }
         delegate.moveNode(elementId, x, y);
     }
-    @Override
-    public void moveSelectedNodesBy(double deltaX, double deltaY) {
+    @Override public void moveSelectedNodesBy(double deltaX, double deltaY) {
         if (!selectedCommentIds.isEmpty()) {
             patchStyleProject(
                     project -> commentService.moveCommentsBy(project, selectedCommentIds, deltaX, deltaY),
@@ -221,12 +232,10 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
             delegate.moveSelectedNodesBy(deltaX, deltaY);
         }
     }
-    @Override
-    public void moveSelectedConnectorBendPointsBy(double deltaX, double deltaY) {
+    @Override public void moveSelectedConnectorBendPointsBy(double deltaX, double deltaY) {
         delegate.moveSelectedConnectorBendPointsBy(deltaX, deltaY);
     }
-    @Override
-    public boolean handleBackgroundClick(double x, double y, boolean additive, int clickCount) {
+    @Override public boolean handleBackgroundClick(double x, double y, boolean additive, int clickCount) {
         if (commentPlacementActive) {
             if (clickCount > 1) {
                 return true;
@@ -248,8 +257,7 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
         return delegate instanceof CanvasBackgroundClickPort port
                 && port.handleBackgroundClick(x, y, additive, clickCount);
     }
-    @Override
-    public boolean handleNodeDoubleClick(String nodeId, String role) {
+    @Override public boolean handleNodeDoubleClick(String nodeId, String role) {
         if (!isVisualComment(nodeId)) {
             return delegate instanceof CanvasNodeDoubleClickPort port && port.handleNodeDoubleClick(nodeId, role);
         }
@@ -282,8 +290,7 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
         selectedCommentIds.add(nodeId);
         return true;
     }
-    @Override
-    public void resizeNode(String elementId, double width, double height) {
+    @Override public void resizeNode(String elementId, double width, double height) {
         if (isVisualComment(elementId)) {
             patchStyleProject(project -> commentService.resizeCommentTo(project, elementId, width, height),
                     "Tamano de nota visual actualizado.");
@@ -294,78 +301,60 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
             port.resizeNode(elementId, width, height);
         }
     }
-    @Override
-    public boolean supportsNodeResize() {
+    @Override public boolean supportsNodeResize() {
         return true;
     }
-    @Override
-    public boolean supportsNodeResize(String elementId) {
+    @Override public boolean supportsNodeResize(String elementId) {
         if (isVisualComment(elementId)) {
             return true;
         }
         return delegate instanceof CanvasResizePort port && port.supportsNodeResize(elementId);
     }
-    @Override
-    public void addBendPoint(String connectorId, double x, double y) { delegate.addBendPoint(connectorId, x, y); }
-    @Override
-    public void moveBendPoint(String connectorId, int index, double x, double y) { delegate.moveBendPoint(connectorId, index, x, y); }
-    @Override
-    public void selectBendPoint(String connectorId, int index) {
+    @Override public void addBendPoint(String connectorId, double x, double y) { delegate.addBendPoint(connectorId, x, y); }
+    @Override public void moveBendPoint(String connectorId, int index, double x, double y) { delegate.moveBendPoint(connectorId, index, x, y); }
+    @Override public void selectBendPoint(String connectorId, int index) {
         selectedCommentIds.clear();
         delegate.selectBendPoint(connectorId, index);
     }
-    @Override
-    public void removeSelectedBendPoint() { delegate.removeSelectedBendPoint(); }
-    @Override
-    public boolean supportsBendPoints() { return delegate.supportsBendPoints(); }
-    @Override
-    public void markDirty() { delegate.markDirty(); }
-    @Override
-    public DiagramProject currentStyleProject() { return projectPort.currentStyleProject(); }
-    @Override
-    public void patchStyleProject(UnaryOperator<DiagramProject> patch, String statusMessage) { projectPort.patchStyleProject(patch, statusMessage); }
-    @Override
-    public Optional<ElementStyle> explicitStyleForElement(String elementId) {
+    @Override public void removeSelectedBendPoint() { delegate.removeSelectedBendPoint(); }
+    @Override public boolean supportsBendPoints() { return delegate.supportsBendPoints(); }
+    @Override public void markDirty() { delegate.markDirty(); }
+    @Override public DiagramProject currentStyleProject() { return projectPort.currentStyleProject(); }
+    @Override public void patchStyleProject(UnaryOperator<DiagramProject> patch, String statusMessage) { projectPort.patchStyleProject(patch, statusMessage); }
+    @Override public Optional<ElementStyle> explicitStyleForElement(String elementId) {
         if (isVisualComment(elementId)) {
             return Optional.empty();
         }
         return projectPort.explicitStyleForElement(elementId);
     }
-    @Override
-    public ElementStyle resolvedStyleForElement(String elementId) {
+    @Override public ElementStyle resolvedStyleForElement(String elementId) {
         if (isVisualComment(elementId)) {
             return ElementStyle.defaultElement();
         }
         return projectPort.resolvedStyleForElement(elementId);
     }
-    @Override
-    public void applyElementStyle(String elementId, ElementStyle style) {
+    @Override public void applyElementStyle(String elementId, ElementStyle style) {
         if (!isVisualComment(elementId)) {
             projectPort.applyElementStyle(elementId, style);
         }
     }
-    @Override
-    public void resetElementStyle(String elementId) {
+    @Override public void resetElementStyle(String elementId) {
         if (!isVisualComment(elementId)) {
             projectPort.resetElementStyle(elementId);
         }
     }
-    @Override
-    public void moveConnectorLabelBy(String connectorId, double deltaX, double deltaY) {
+    @Override public void moveConnectorLabelBy(String connectorId, double deltaX, double deltaY) {
         if (delegate instanceof CanvasConnectorLabelPort port) {
             port.moveConnectorLabelBy(connectorId, deltaX, deltaY);
         }
     }
-    @Override
-    public boolean supportsConnectorLabels() {
+    @Override public boolean supportsConnectorLabels() {
         return delegate instanceof CanvasConnectorLabelPort port && port.supportsConnectorLabels();
     }
-    @Override
-    public boolean connectorLineHitTestingEnabled() {
+    @Override public boolean connectorLineHitTestingEnabled() {
         return delegate instanceof CanvasConnectorHitTestPort port && port.connectorLineHitTestingEnabled();
     }
-    @Override
-    public java.util.Optional<java.util.List<javafx.geometry.Point2D>> connectorHitTestRoute(
+    @Override public java.util.Optional<java.util.List<javafx.geometry.Point2D>> connectorHitTestRoute(
             InteractiveCanvasConnector connector,
             InteractiveCanvasModel model,
             com.marcosmoreira.domainmodelstudio.presentation.drawing.DiagramDrawingFacade drawingFacade
@@ -374,18 +363,15 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
                 ? port.connectorHitTestRoute(connector, model, drawingFacade)
                 : java.util.Optional.empty();
     }
-    @Override
-    public boolean supportsConnectorMove(String connectorId) {
+    @Override public boolean supportsConnectorMove(String connectorId) {
         return delegate instanceof CanvasConnectorMovePort port && port.supportsConnectorMove(connectorId);
     }
-    @Override
-    public void moveConnectorBy(String connectorId, double deltaX, double deltaY) {
+    @Override public void moveConnectorBy(String connectorId, double deltaX, double deltaY) {
         if (delegate instanceof CanvasConnectorMovePort port) {
             port.moveConnectorBy(connectorId, deltaX, deltaY);
         }
     }
-    @Override
-    public Set<String> previewNodeIdsForDraggedNode(String draggedNodeId, Set<String> selectedNodeIds) {
+    @Override public Set<String> previewNodeIdsForDraggedNode(String draggedNodeId, Set<String> selectedNodeIds) {
         if (isVisualComment(draggedNodeId)) {
             return selectedCommentIds.isEmpty() ? Set.of(draggedNodeId) : Set.copyOf(selectedCommentIds);
         }
@@ -393,44 +379,36 @@ public final class VisualCommentCanvasAdapter implements InteractiveCanvasAdapte
                 ? port.previewNodeIdsForDraggedNode(draggedNodeId, selectedNodeIds)
                 : Set.copyOf(selectedNodeIds == null ? Set.<String>of() : selectedNodeIds);
     }
-    @Override
-    public void beginPreview(String elementId, double canvasX, double canvasY) {
+    @Override public void beginPreview(String elementId, double canvasX, double canvasY) {
         if (!isVisualComment(elementId) && delegate instanceof CanvasLivePreviewPort port) {
             port.beginPreview(elementId, canvasX, canvasY);
         }
     }
-    @Override
-    public void updatePreview(String elementId, double canvasX, double canvasY) {
+    @Override public void updatePreview(String elementId, double canvasX, double canvasY) {
         if (!isVisualComment(elementId) && delegate instanceof CanvasLivePreviewPort port) {
             port.updatePreview(elementId, canvasX, canvasY);
         }
     }
-    @Override
-    public void commitPreview() {
+    @Override public void commitPreview() {
         if (delegate instanceof CanvasLivePreviewPort port) {
             port.commitPreview();
         }
     }
-    @Override
-    public void cancelPreview() {
+    @Override public void cancelPreview() {
         if (delegate instanceof CanvasLivePreviewPort port) {
             port.cancelPreview();
         }
     }
-    @Override
-    public boolean supportsLivePreview() {
+    @Override public boolean supportsLivePreview() {
         return delegate instanceof CanvasLivePreviewPort port && port.supportsLivePreview();
     }
-    @Override
-    public boolean copySelectionToClipboard() {
+    @Override public boolean copySelectionToClipboard() {
         return selectedCommentIds.isEmpty()
                 && delegate instanceof CanvasSelectionClipboardPort port
                 && port.copySelectionToClipboard();
     }
-    @Override
-    public boolean pasteSelectionFromClipboard() { return delegate instanceof CanvasSelectionClipboardPort port && port.pasteSelectionFromClipboard(); }
-    @Override
-    public void handleCanvasRenderFailure(CanvasRenderFailureReport report) {
+    @Override public boolean pasteSelectionFromClipboard() { return delegate instanceof CanvasSelectionClipboardPort port && port.pasteSelectionFromClipboard(); }
+    @Override public void handleCanvasRenderFailure(CanvasRenderFailureReport report) {
         if (delegate instanceof CanvasRenderFailurePort port) {
             port.handleCanvasRenderFailure(report);
         }

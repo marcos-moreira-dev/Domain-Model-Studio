@@ -23,6 +23,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.Intera
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionSupport;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.SelectedBendPoint;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionClipboardPort;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasRelationshipCreationPort;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.ProjectVisualSelectionTransferService;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,8 @@ import java.util.stream.Collectors;
  * <p>El editor conserva su modelo semántico en {@link ModuleMapViewModel}; este adaptador
  * solo traduce módulos/dependencias a nodos/conectores visuales reutilizables.</p>
  */
-public final class ModuleMapCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort, CanvasConnectorLabelPort, CanvasProjectStylePort {
+public final class ModuleMapCanvasAdapter implements InteractiveCanvasAdapter, CanvasSelectionClipboardPort,
+        CanvasConnectorLabelPort, CanvasProjectStylePort, CanvasRelationshipCreationPort {
 
     private static final String MODULE_PREFIX = "module:";
     private static final String DEPENDENCY_PREFIX = "dependency:";
@@ -157,6 +159,12 @@ public final class ModuleMapCanvasAdapter implements InteractiveCanvasAdapter, C
         selectionSupport.selectNode(moduleLayoutId(moduleId), additive);
         viewModel.selectModuleById(moduleId);
     }
+    @Override public boolean relationshipCreationActive() { return viewModel.dependencyCreationActive(); }
+    @Override public boolean handleRelationshipNodeClick(String elementId) {
+        String moduleId = rawIdAfterPrefix(elementId, MODULE_PREFIX);
+        return !moduleId.isBlank() && viewModel.handlePendingDependencyModule(moduleId);
+    }
+    @Override public void cancelRelationshipCreation() { viewModel.cancelPendingDependency(); }
 
     @Override
     public void selectConnector(String connectorId, boolean additive) {

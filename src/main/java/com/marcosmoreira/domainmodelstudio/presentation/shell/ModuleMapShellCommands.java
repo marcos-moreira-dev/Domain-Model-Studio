@@ -1,7 +1,11 @@
 package com.marcosmoreira.domainmodelstudio.presentation.shell;
 
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutProgress;
+import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.presentation.modulemap.ModuleMapViewModel;
 import java.util.Objects;
+import javafx.concurrent.Task;
 
 /** Comandos del mapa administrativo de módulos. */
 final class ModuleMapShellCommands {
@@ -9,6 +13,7 @@ final class ModuleMapShellCommands {
     private final MainShellState shellState;
     private final ModuleMapViewModel viewModel;
     private final ProjectValidationCoordinator validationCoordinator;
+    private boolean layoutRunning;
 
     ModuleMapShellCommands(
             MainShellState shellState,
@@ -53,7 +58,50 @@ final class ModuleMapShellCommands {
     }
 
     void requestRegenerateLayout() {
-        viewModel.reorganizeLayout();
+        if (!ensureActive("autoorganizar")) {
+            return;
+        }
+        if (layoutRunning) {
+            shellState.updateStatus("El mapa de módulos ya se está autoorganizando.");
+            return;
+        }
+        DiagramProject snapshot = viewModel.currentProject();
+        layoutRunning = true;
+        shellState.beginOperation("Autoorganizando mapa de módulos…");
+        Task<DiagramProject> task = new Task<>() {
+            @Override
+            protected DiagramProject call() throws Exception {
+                return VisualLayoutProgress.track(update -> {
+                    updateMessage(update.message());
+                    updateProgress(update.progress(), 1.0);
+                }, () -> new VisualLayoutService().regenerateVisualLayout(snapshot));
+            }
+        };
+        task.messageProperty().addListener((observable, previous, current) ->
+                shellState.updateOperation(current, task.getProgress()));
+        task.progressProperty().addListener((observable, previous, current) ->
+                shellState.updateOperation(task.getMessage(), current.doubleValue()));
+        task.setOnSucceeded(event -> {
+            layoutRunning = false;
+            if (viewModel.applyReorganizedProject(snapshot, task.getValue())) {
+                shellState.completeOperation("Mapa de módulos autoorganizado.");
+            } else {
+                shellState.failOperation("El mapa cambió durante el cálculo; se descartó el layout anterior.");
+            }
+        });
+        task.setOnCancelled(event -> {
+            layoutRunning = false;
+            shellState.failOperation("Autoorganización del mapa cancelada.");
+        });
+        task.setOnFailed(event -> {
+            layoutRunning = false;
+            Throwable exception = task.getException();
+            shellState.failOperation("No se pudo autoorganizar el mapa: "
+                    + (exception == null ? "Error no especificado." : exception.getMessage()));
+        });
+        Thread worker = new Thread(task, "dms-module-map-auto-layout");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private boolean ensureActive(String action) {

@@ -3,6 +3,8 @@ package com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas;
 import javafx.geometry.Point2D;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.ScrollEvent;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 
 /** Gestos y comandos de zoom para una superficie canónica. */
 public final class DiagramSurfaceZoomController {
@@ -11,6 +13,10 @@ public final class DiagramSurfaceZoomController {
     private final DiagramSurfaceViewportController viewportController;
     private final DiagramSurfaceConfig config;
     private final Runnable viewportAdjustmentListener;
+    private final PauseTransition wheelZoomCommit = new PauseTransition(Duration.millis(95));
+    private double pendingZoom = Double.NaN;
+    private double pendingViewportX;
+    private double pendingViewportY;
 
     DiagramSurfaceZoomController(
             ScrollPane scrollPane,
@@ -22,6 +28,7 @@ public final class DiagramSurfaceZoomController {
         this.viewportController = viewportController;
         this.config = config;
         this.viewportAdjustmentListener = viewportAdjustmentListener == null ? () -> { } : viewportAdjustmentListener;
+        wheelZoomCommit.setOnFinished(event -> commitPendingWheelZoom());
     }
 
     public void install() {
@@ -29,16 +36,19 @@ public final class DiagramSurfaceZoomController {
     }
 
     public void zoomIn() {
+        cancelPendingWheelZoom();
         viewportAdjustmentListener.run();
         viewportController.setZoomAtViewportCenter(viewportController.zoomFactor() * config.zoomStep());
     }
 
     public void zoomOut() {
+        cancelPendingWheelZoom();
         viewportAdjustmentListener.run();
         viewportController.setZoomAtViewportCenter(viewportController.zoomFactor() / config.zoomStep());
     }
 
     public void resetZoom() {
+        cancelPendingWheelZoom();
         viewportAdjustmentListener.run();
         viewportController.setZoomAtViewportCenter(1.0);
     }
@@ -49,12 +59,26 @@ public final class DiagramSurfaceZoomController {
         }
         Point2D viewportPoint = scrollPane.sceneToLocal(event.getSceneX(), event.getSceneY());
         double factor = event.getDeltaY() > 0 ? config.zoomStep() : 1.0 / config.zoomStep();
-        viewportAdjustmentListener.run();
-        viewportController.setZoomAtViewportPoint(
-                viewportController.zoomFactor() * factor,
-                viewportPoint.getX(),
-                viewportPoint.getY()
-        );
+        double baseZoom = Double.isFinite(pendingZoom) ? pendingZoom : viewportController.zoomFactor();
+        pendingZoom = baseZoom * factor;
+        pendingViewportX = viewportPoint.getX();
+        pendingViewportY = viewportPoint.getY();
+        wheelZoomCommit.playFromStart();
         event.consume();
+    }
+
+    private void commitPendingWheelZoom() {
+        if (!Double.isFinite(pendingZoom)) {
+            return;
+        }
+        double zoom = pendingZoom;
+        pendingZoom = Double.NaN;
+        viewportAdjustmentListener.run();
+        viewportController.setZoomAtViewportPoint(zoom, pendingViewportX, pendingViewportY);
+    }
+
+    private void cancelPendingWheelZoom() {
+        wheelZoomCommit.stop();
+        pendingZoom = Double.NaN;
     }
 }

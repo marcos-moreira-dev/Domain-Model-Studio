@@ -33,6 +33,10 @@ public final class CanvasAdapterInteractionState {
         return selection().selectedBendPoint();
     }
 
+    public Set<SelectedBendPoint> selectedBendPoints() {
+        return selection().selectedBendPoints();
+    }
+
     public boolean shouldPreserveManualBendPointSelection() {
         return selectionSupport.shouldPreserveManualBendPointSelection();
     }
@@ -51,6 +55,11 @@ public final class CanvasAdapterInteractionState {
 
     public void selectNodesAndConnectors(Set<String> nodeIds, Set<String> connectorIds) {
         selectionSupport.selectNodesAndConnectors(nodeIds, connectorIds);
+    }
+
+    public void selectNodesConnectorsAndBendPoints(
+            Set<String> nodeIds, Set<String> connectorIds, Set<SelectedBendPoint> bendPoints) {
+        selectionSupport.selectNodesConnectorsAndBendPoints(nodeIds, connectorIds, bendPoints);
     }
 
     public void selectBendPoint(String connectorId, int index) {

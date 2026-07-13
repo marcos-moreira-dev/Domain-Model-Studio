@@ -1,5 +1,4 @@
 package com.marcosmoreira.domainmodelstudio.presentation.architecture;
-
 import com.marcosmoreira.domainmodelstudio.application.architecture.AddArchitectureEdgeUseCase;
 import com.marcosmoreira.domainmodelstudio.application.architecture.AddArchitectureNodeUseCase;
 import com.marcosmoreira.domainmodelstudio.application.architecture.ArchitectureDiagramValidationResult;
@@ -39,10 +38,8 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualNodeSizeViewModelSupport;
-
 /** ViewModel del editor funcional para C4 y despliegue técnico. */
 public final class ArchitectureDiagramViewModel {
-
     private final AddArchitectureNodeUseCase addNodeUseCase;
     private final AddArchitectureEdgeUseCase addEdgeUseCase;
     private final UpdateArchitectureNodeUseCase updateNodeUseCase;
@@ -60,9 +57,11 @@ public final class ArchitectureDiagramViewModel {
     private final ObjectProperty<ArchitectureEdge> selectedEdge = new SimpleObjectProperty<>();
     private DiagramProject currentProject;
     private ArchitectureDiagramDocument currentDocument;
+    private ArchitectureDiagramDocument layoutDocument;
+    private ArchitectureEdgeKind pendingEdgeKind;
+    private String pendingEdgeSourceNodeId = "";
     private final ProjectChangeSupport projectChangeSupport = new ProjectChangeSupport();
     private final VisualDiagramViewActions viewActions;
-
     public ArchitectureDiagramViewModel(
             AddArchitectureNodeUseCase addNodeUseCase,
             AddArchitectureEdgeUseCase addEdgeUseCase,
@@ -81,7 +80,6 @@ public final class ArchitectureDiagramViewModel {
         this.statusConsumer = Objects.requireNonNull(statusConsumer, "statusConsumer");
         this.viewActions = VisualDiagramViewActions.forGenericDiagram(this::active, this.statusConsumer, "El diagrama de arquitectura todavía no tiene una vista PNG registrada.");
     }
-
     public void registerProjectChangeListener(Consumer<DiagramProject> listener) {
         projectChangeSupport.registerProjectChangeListener(listener);
     }
@@ -98,7 +96,6 @@ public final class ArchitectureDiagramViewModel {
     public boolean deleteSelectedBendPoint() { return viewActions.deleteSelectedBendPoint(); }
     public void activateVisualCommentTool() { viewActions.activateVisualCommentTool(); }
     public void exportVisualAsPng(Path targetFile) throws IOException { viewActions.exportVisualAsPng(targetFile); }
-
     public ObservableList<ArchitectureNode> nodes() { return nodes; }
     public ObservableList<ArchitectureEdge> edges() { return edges; }
     public ObservableList<ArchitectureNodeKind> availableNodeKinds() { return availableNodeKinds; }
@@ -108,33 +105,35 @@ public final class ArchitectureDiagramViewModel {
     public DiagramProject currentProject() { return currentProject; }
     public ArchitectureDiagramDocument currentDocument() { return currentDocument; }
     public boolean active() { return currentProject != null && currentDocument != null; }
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); }
     public ArchitectureDiagramKind currentKind() { return currentDocument == null ? ArchitectureDiagramKind.C4_CONTEXT : currentDocument.diagramKind(); }
     public String title() { return currentDocument == null ? "Diagrama de arquitectura" : currentDocument.diagramKind().displayName(); }
-
     public void loadProject(DiagramProject project) {
         projectChangeSupport.runLoading(() -> {
             currentProject = visualLayoutService.ensureVisualLayout(Objects.requireNonNull(project, "project"));
             ArchitectureDiagramKind kind = ArchitectureDiagramKind.fromDiagramTypeId(currentProject.metadata().diagramTypeId());
             currentDocument = currentProject.architectureDiagram().orElseGet(() -> ArchitectureDiagramDocument.blank(currentProject.metadata().title(), kind));
+            layoutDocument = currentDocument;
             refreshLists();
             selectedNode.set(nodes.isEmpty() ? null : nodes.get(0));
             selectedEdge.set(null);
+            cancelPendingEdgeCreationSilently();
         });
     }
-
     public void clear() {
         projectChangeSupport.runLoading(() -> {
             currentProject = null;
             currentDocument = null;
+            layoutDocument = null;
             nodes.clear();
             edges.clear();
             availableNodeKinds.clear();
             availableEdgeKinds.clear();
             selectedNode.set(null);
             selectedEdge.set(null);
+            cancelPendingEdgeCreationSilently();
         });
     }
-
     public void addNode(ArchitectureNodeKind kind) {
         if (!ensureDocument("No hay diagrama abierto para agregar elementos.")) return;
         ArchitectureNodeKind resolved = kind == null ? currentKind().defaultNodeKind() : kind;
@@ -145,23 +144,44 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo agregar elemento: " + exception.getMessage());
         }
     }
-
     public void addEdge(ArchitectureEdgeKind kind) {
         if (!ensureDocument("No hay diagrama abierto para agregar relaciones.")) return;
-        ArchitectureNode source = selectedNode.get();
-        ArchitectureNode target = firstDifferentNode(source == null ? "" : source.id());
-        if (source == null || target == null) {
-            statusConsumer.accept("Crea y selecciona al menos dos elementos para agregar una relación.");
-            return;
+        pendingEdgeKind = kind == null ? currentKind().defaultEdgeKind() : kind;
+        pendingEdgeSourceNodeId = "";
+        selectedEdge.set(null);
+        statusConsumer.accept("Agregar " + pendingEdgeKind.displayName() + ": selecciona el origen.");
+    }
+    public boolean edgeCreationActive() { return pendingEdgeKind != null; }
+    public boolean handlePendingEdgeNode(String nodeId) {
+        if (!edgeCreationActive()) return false;
+        ArchitectureNode node = nodes.stream().filter(candidate -> candidate.id().equals(nodeId)).findFirst().orElse(null);
+        if (node == null) {
+            statusConsumer.accept("No existe el elemento seleccionado para crear la relación.");
+            return true;
+        }
+        if (pendingEdgeSourceNodeId.isBlank()) {
+            pendingEdgeSourceNodeId = node.id();
+            selectNodeById(node.id());
+            statusConsumer.accept("Origen seleccionado: " + node.displayName() + ". Selecciona el destino.");
+            return true;
         }
         try {
-            applyDocument(addEdgeUseCase.add(currentDocument, source.id(), target.id(), kind), "Relación agregada.");
+            applyDocument(addEdgeUseCase.add(currentDocument, pendingEdgeSourceNodeId, node.id(), pendingEdgeKind), "Relación agregada.");
             selectLastEdge();
+            cancelPendingEdgeCreationSilently();
         } catch (IllegalArgumentException exception) {
             statusConsumer.accept("No se pudo agregar relación: " + exception.getMessage());
         }
+        return true;
     }
-
+    public void cancelPendingEdgeCreation() {
+        if (edgeCreationActive()) statusConsumer.accept("Creación de relación cancelada.");
+        cancelPendingEdgeCreationSilently();
+    }
+    private void cancelPendingEdgeCreationSilently() {
+        pendingEdgeKind = null;
+        pendingEdgeSourceNodeId = "";
+    }
     public void removeSelected() {
         if (!ensureDocument("No hay diagrama abierto para eliminar elementos.")) return;
         ArchitectureEdge edge = selectedEdge.get();
@@ -180,7 +200,6 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo eliminar: " + exception.getMessage());
         }
     }
-
     public void applyNodeChanges(ArchitectureNodeKind kind, String displayName, String technology, String owner,
                                  String environment, String description, String notes, int orderIndex) {
         ArchitectureNode node = selectedNode.get();
@@ -193,7 +212,6 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo actualizar elemento: " + exception.getMessage());
         }
     }
-
     public void applyEdgeChanges(ArchitectureNode source, ArchitectureNode target, ArchitectureEdgeKind kind,
                                  String label, String protocol, String notes) {
         ArchitectureEdge edge = selectedEdge.get();
@@ -210,14 +228,12 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo actualizar relación: " + exception.getMessage());
         }
     }
-
     public NodeLayout layoutForNode(ArchitectureNode node) {
         Objects.requireNonNull(node, "node");
         ensureCurrentLayout();
         return visualLayoutService.nodeLayout(currentProject, VisualElementLayoutIds.architectureNode(node.id()))
                 .orElseThrow(() -> new IllegalStateException("No existe layout para el elemento de arquitectura: " + node.id()));
     }
-
     public Optional<ConnectorLayout> layoutForConnector(DiagramElementId connectorId) {
         Objects.requireNonNull(connectorId, "connectorId");
         if (currentProject == null || currentDocument == null) {
@@ -226,7 +242,6 @@ public final class ArchitectureDiagramViewModel {
         ensureCurrentLayout();
         return visualLayoutService.connectorLayout(currentProject, connectorId);
     }
-
     public void selectNodeById(String nodeId) {
         if (nodeId == null || nodeId.isBlank()) {
             return;
@@ -236,7 +251,6 @@ public final class ArchitectureDiagramViewModel {
             selectedEdge.set(null);
         }
     }
-
     public void selectEdgeById(String edgeId) {
         if (edgeId == null || edgeId.isBlank()) {
             return;
@@ -246,12 +260,10 @@ public final class ArchitectureDiagramViewModel {
             selectedNode.set(null);
         }
     }
-
     public void clearPropertySelection() {
         selectedNode.set(null);
         selectedEdge.set(null);
     }
-
     public Optional<Integer> addConnectorBendPoint(DiagramElementId connectorId, double x, double y) {
         if (!ensureProjectForLayout("No hay diagrama de arquitectura abierto.")) {
             return Optional.empty();
@@ -267,7 +279,6 @@ public final class ArchitectureDiagramViewModel {
             return Optional.empty();
         }
     }
-
     public void moveConnectorBendPointTo(DiagramElementId connectorId, int bendPointIndex, double x, double y) {
         if (!ensureProjectForLayout("No hay diagrama de arquitectura abierto.")) {
             return;
@@ -281,7 +292,6 @@ public final class ArchitectureDiagramViewModel {
         }
     }
 
-
     public void moveConnectorLabelBy(DiagramElementId connectorId, double deltaX, double deltaY) {
         if (!ensureProjectForLayout("No hay diagrama de arquitectura abierto.")) {
             return;
@@ -294,7 +304,6 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo mover etiqueta de relación: " + exception.getMessage());
         }
     }
-
     public void removeConnectorBendPoint(DiagramElementId connectorId, int bendPointIndex) {
         if (!ensureProjectForLayout("No hay diagrama de arquitectura abierto.")) {
             return;
@@ -307,7 +316,6 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo eliminar punto intermedio: " + exception.getMessage());
         }
     }
-
     public void moveNodeTo(String nodeId, double x, double y) {
         if (!ensureProjectForLayout("No hay diagrama de arquitectura abierto.")) {
             return;
@@ -320,7 +328,6 @@ public final class ArchitectureDiagramViewModel {
             statusConsumer.accept("No se pudo mover elemento: " + exception.getMessage());
         }
     }
-
 
     public boolean reorderSelectedElement(VisualLayerOrderCommand command) {
         if (viewActions.reorderSelectedVisualComment(command)) {
@@ -342,7 +349,6 @@ public final class ArchitectureDiagramViewModel {
         }
         return reordered;
     }
-
     public boolean resizeSelectedElement(VisualNodeSizeCommand command) {
         if (viewActions.resizeSelectedVisualComment(command)) {
             viewActions.refreshDiagramView();
@@ -358,9 +364,14 @@ public final class ArchitectureDiagramViewModel {
         }
         return resized;
     }
-
     public void reorganizeLayout() { if (!ensureProjectForLayout("No hay diagrama de arquitectura activo para autoorganizar.")) return; currentProject = visualLayoutService.regenerateVisualLayout(currentProject.withArchitectureDiagram(currentDocument)); notifyProjectChanged(); statusConsumer.accept("Diagrama de arquitectura autoorganizado según el nivel C4 activo."); }
-
+    public boolean applyReorganizedProject(DiagramProject expectedProject, DiagramProject reorganizedProject) {
+        if (currentProject != expectedProject || reorganizedProject == null) return false;
+        currentProject = reorganizedProject; currentDocument = reorganizedProject.architectureDiagram().orElse(currentDocument);
+        layoutDocument = currentDocument; notifyProjectChanged();
+        statusConsumer.accept("Diagrama de arquitectura autoorganizado según el nivel C4 activo.");
+        return true;
+    }
     public ArchitectureDiagramValidationResult validateDocument() {
         if (!ensureDocument("No hay diagrama abierto para validar.")) {
             return new ArchitectureDiagramValidationResult(List.of("No hay diagrama abierto."));
@@ -369,27 +380,24 @@ public final class ArchitectureDiagramViewModel {
         statusConsumer.accept(result.summary());
         return result;
     }
-
     public String nodeLabel(String nodeId) {
         return currentDocument == null ? nodeId : currentDocument.nodeById(nodeId).map(ArchitectureNode::displayName).orElse(nodeId);
     }
-
     private void applyDocument(ArchitectureDiagramDocument updatedDocument, String statusMessage) {
         currentDocument = updatedDocument;
         refreshLists();
         if (currentProject != null) {
             currentProject = visualLayoutService.ensureVisualLayout(currentProject.withArchitectureDiagram(updatedDocument));
+            layoutDocument = updatedDocument;
             projectChangeSupport.notifyChanged(currentProject);
         }
         statusConsumer.accept(statusMessage);
     }
-
     private void ensureCurrentLayout() {
-        if (currentProject != null) {
-            currentProject = visualLayoutService.ensureVisualLayout(currentProject);
-        }
+        if (currentProject == null || layoutDocument == currentDocument) return;
+        currentProject = visualLayoutService.ensureVisualLayout(currentProject);
+        layoutDocument = currentDocument;
     }
-
     private boolean ensureProjectForLayout(String message) {
         if (currentProject == null || currentDocument == null) {
             statusConsumer.accept(message);
@@ -398,7 +406,6 @@ public final class ArchitectureDiagramViewModel {
         ensureCurrentLayout();
         return true;
     }
-
 
     public void patchCurrentProject(java.util.function.UnaryOperator<DiagramProject> patch, String statusMessage) {
         VisualProjectPatchSupport.apply(
@@ -410,11 +417,9 @@ public final class ArchitectureDiagramViewModel {
                 this::notifyProjectChanged
         );
     }
-
     private void notifyProjectChanged() {
         projectChangeSupport.notifyChanged(currentProject);
     }
-
     private void refreshLists() {
         nodes.setAll(currentDocument == null ? List.of() : currentDocument.nodes());
         edges.setAll(currentDocument == null ? List.of() : currentDocument.edges());
@@ -422,23 +427,16 @@ public final class ArchitectureDiagramViewModel {
         availableEdgeKinds.setAll(currentDocument == null ? List.of() : currentDocument.diagramKind().edgeKinds());
     }
 
-    private ArchitectureNode firstDifferentNode(String nodeId) {
-        return nodes.stream().filter(node -> !node.id().equals(nodeId)).findFirst().orElse(null);
-    }
-
     private void selectLastNode() { if (!nodes.isEmpty()) selectedNode.set(nodes.get(nodes.size() - 1)); }
     private void selectLastEdge() { if (!edges.isEmpty()) selectedEdge.set(edges.get(edges.size() - 1)); }
-
     private boolean restoreNodeSelection(String nodeId) {
         for (ArchitectureNode node : nodes) if (node.id().equals(nodeId)) { selectedNode.set(node); return true; }
         return false;
     }
-
     private boolean restoreEdgeSelection(String edgeId) {
         for (ArchitectureEdge edge : edges) if (edge.id().equals(edgeId)) { selectedEdge.set(edge); return true; }
         return false;
     }
-
     private boolean ensureDocument(String message) {
         if (currentDocument == null) {
             statusConsumer.accept(message);

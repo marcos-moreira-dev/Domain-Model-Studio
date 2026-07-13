@@ -2,9 +2,10 @@ package com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas;
 
 import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
 import com.marcosmoreira.domainmodelstudio.presentation.drawing.DiagramDrawingFacade;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import javafx.geometry.Point2D;
@@ -23,8 +24,12 @@ public final class CanvasConnectorDragPreviewLayer {
 
     private final InteractiveCanvasAdapter adapter;
     private final Group livePreviewLayer;
+    private final Group previewGroup = new Group();
     private final DiagramDrawingFacade drawingFacade;
     private final CanvasConnectorVisualRegistry connectorVisualRegistry;
+    private final Map<String, Polyline> previewByConnectorId = new LinkedHashMap<>();
+    private Set<String> activeMovedNodeIds = Set.of();
+    private List<InteractiveCanvasConnector> activeAffectedConnectors = List.of();
 
     public CanvasConnectorDragPreviewLayer(
             InteractiveCanvasAdapter adapter,
@@ -36,6 +41,8 @@ public final class CanvasConnectorDragPreviewLayer {
         this.livePreviewLayer = Objects.requireNonNull(livePreviewLayer, "La capa de preview no puede ser null");
         this.drawingFacade = drawingFacade == null ? DiagramDrawingFacade.defaults() : drawingFacade;
         this.connectorVisualRegistry = Objects.requireNonNull(connectorVisualRegistry, "El registro visual de conectores no puede ser null");
+        previewGroup.setManaged(false);
+        previewGroup.setMouseTransparent(true);
     }
 
     public void show(String draggedNodeId, double deltaX, double deltaY) {
@@ -44,23 +51,48 @@ public final class CanvasConnectorDragPreviewLayer {
             clear();
             return;
         }
-        connectorVisualRegistry.showDragPreviewFor(movedNodeIds);
-        List<Polyline> previewConnectors = new ArrayList<>();
-        for (InteractiveCanvasConnector connector : adapter.connectors()) {
-            if (!isAffected(connector, movedNodeIds)) {
-                continue;
-            }
-            previewConnector(connector, movedNodeIds, deltaX, deltaY).ifPresent(previewConnectors::add);
+        if (!movedNodeIds.equals(activeMovedNodeIds)) {
+            initializePreview(movedNodeIds);
         }
-        livePreviewLayer.getChildren().setAll(previewConnectors);
+        for (InteractiveCanvasConnector connector : activeAffectedConnectors) {
+            Polyline preview = previewByConnectorId.get(connector.id());
+            if (preview != null) updatePreview(preview, connector, movedNodeIds, deltaX, deltaY);
+        }
     }
 
     public void clear() {
         connectorVisualRegistry.clearDragPreview();
-        livePreviewLayer.getChildren().clear();
+        livePreviewLayer.getChildren().remove(previewGroup);
+        previewGroup.getChildren().clear();
+        previewByConnectorId.clear();
+        activeMovedNodeIds = Set.of();
+        activeAffectedConnectors = List.of();
     }
 
-    private java.util.Optional<Polyline> previewConnector(
+    private void initializePreview(Set<String> movedNodeIds) {
+        connectorVisualRegistry.showDragPreviewFor(movedNodeIds);
+        previewByConnectorId.clear();
+        activeAffectedConnectors = affectedConnectors(movedNodeIds);
+        for (InteractiveCanvasConnector connector : activeAffectedConnectors) {
+            Polyline line = new Polyline();
+            line.getStyleClass().add("interactive-canvas-connector");
+            line.getStyleClass().add("interactive-canvas-connector-live-preview");
+            line.getStyleClass().add("interactive-canvas-connector-live-preview-" + safeKind(connector.kind()));
+            line.setMouseTransparent(true);
+            line.setManaged(false);
+            previewByConnectorId.put(connector.id(), line);
+        }
+        activeMovedNodeIds = Set.copyOf(movedNodeIds);
+        previewGroup.getChildren().setAll(previewByConnectorId.values());
+        if (!livePreviewLayer.getChildren().contains(previewGroup)) livePreviewLayer.getChildren().add(previewGroup);
+    }
+
+    private List<InteractiveCanvasConnector> affectedConnectors(Set<String> movedNodeIds) {
+        return adapter.connectors().stream().filter(connector -> isAffected(connector, movedNodeIds)).toList();
+    }
+
+    private void updatePreview(
+            Polyline line,
             InteractiveCanvasConnector connector,
             Set<String> movedNodeIds,
             double deltaX,
@@ -69,7 +101,8 @@ public final class CanvasConnectorDragPreviewLayer {
         var sourceLayout = adapter.layoutForNode(connector.sourceNodeId());
         var targetLayout = adapter.layoutForNode(connector.targetNodeId());
         if (sourceLayout.isEmpty() || targetLayout.isEmpty()) {
-            return java.util.Optional.empty();
+            line.getPoints().clear();
+            return;
         }
         NodeLayout source = shiftedIfMoved(sourceLayout.get(), connector.sourceNodeId(), movedNodeIds, deltaX, deltaY);
         NodeLayout target = shiftedIfMoved(targetLayout.get(), connector.targetNodeId(), movedNodeIds, deltaX, deltaY);
@@ -78,13 +111,8 @@ public final class CanvasConnectorDragPreviewLayer {
                 target,
                 adapter.layoutForConnector(connector.id()),
                 drawingFacade);
-        Polyline line = polylineFrom(points);
-        line.getStyleClass().add("interactive-canvas-connector");
-        line.getStyleClass().add("interactive-canvas-connector-live-preview");
-        line.getStyleClass().add("interactive-canvas-connector-live-preview-" + safeKind(connector.kind()));
-        line.setMouseTransparent(true);
-        line.setManaged(false);
-        return java.util.Optional.of(line);
+        line.getPoints().clear();
+        for (Point2D point : points) line.getPoints().addAll(point.getX(), point.getY());
     }
 
     private Set<String> previewNodeIds(String draggedNodeId) {
@@ -110,14 +138,6 @@ public final class CanvasConnectorDragPreviewLayer {
             double deltaY
     ) {
         return movedNodeIds.contains(nodeId) ? layout.translatedBy(deltaX, deltaY) : layout;
-    }
-
-    private static Polyline polylineFrom(List<Point2D> points) {
-        Polyline line = new Polyline();
-        for (Point2D point : points) {
-            line.getPoints().addAll(point.getX(), point.getY());
-        }
-        return line;
     }
 
     private static String safeKind(String kind) {

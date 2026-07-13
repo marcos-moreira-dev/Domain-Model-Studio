@@ -43,7 +43,7 @@ final class FreeGraphToolbarContributor implements DiagramToolbarContributor {
                 action(DiagramToolbarActionId.VALIDATE_FREE_GRAPH, "Validar",
                         "Revisar nodos aislados, relaciones y etiquetas",
                         ToolbarIcon.VALIDATE_MODEL, DiagramToolbarSection.MODEL, DiagramToolbarAction.Width.NORMAL),
-                reorganizeAction("Ordenar nodos del grafo en una distribución radial"),
+                reorganizeAction("Separar nodos con fuerzas o niveles según la dirección del grafo"),
                 fitToContentAction(), centerDiagramAction(),
                 action(DiagramToolbarActionId.EXPORT_SVG, "SVG",
                         "Exportar Grafo libre como SVG vectorial documental",

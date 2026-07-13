@@ -9,6 +9,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.workbench.StructuredWork
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.StructuredWorkbenchView;
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockCollectionSizingPolicy;
+import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModuleId;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
@@ -38,6 +39,8 @@ public final class RolesPermissionsEditorView {
     private final BorderPane root = new BorderPane();
     private final RolesPermissionsMatrixView matrixView;
     private final TableView<PermissionAssignment> assignmentTable = new TableView<>();
+    private final TabPane propertiesTabs = new TabPane();
+    private StructuredWorkbenchView workbench;
 
     private final TextField roleName = new TextField();
     private final ComboBox<RoleStatus> roleStatus = new ComboBox<>();
@@ -76,7 +79,7 @@ public final class RolesPermissionsEditorView {
                 "Matriz estructurada para revisar qué permisos tiene cada rol operativo; no es un canvas libre.",
                 "Centro matricial con estructura izquierda y propiedades editables."
         );
-        StructuredWorkbenchView workbench = new StructuredWorkbenchView(
+        workbench = new StructuredWorkbenchView(
                 descriptor,
                 buildStructurePanel(),
                 buildMatrixPanel(),
@@ -106,13 +109,12 @@ public final class RolesPermissionsEditorView {
     }
 
     private Parent buildPropertiesPanel() {
-        TabPane tabs = new TabPane();
-        tabs.getStyleClass().add("roles-permissions-properties-tabs");
-        tabs.getTabs().addAll(
+        propertiesTabs.getStyleClass().add("roles-permissions-properties-tabs");
+        propertiesTabs.getTabs().addAll(
                 tab("Rol", buildRoleForm()),
                 tab("Permiso", buildPermissionForm()),
                 tab("Asignación", buildAssignmentPanel()));
-        return tabs;
+        return propertiesTabs;
     }
 
     private Parent buildRoleForm() {
@@ -193,10 +195,12 @@ public final class RolesPermissionsEditorView {
     private void bindViewModel() {
         viewModel.selectedRoleProperty().addListener((observable, previous, current) -> {
             populateRole(current);
+            if (current != null) showPropertiesTab(0);
             matrixView.refresh();
         });
         viewModel.selectedPermissionProperty().addListener((observable, previous, current) -> {
             populatePermission(current);
+            if (current != null) showPropertiesTab(1);
             matrixView.refresh();
         });
         assignmentTable.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
@@ -209,12 +213,20 @@ public final class RolesPermissionsEditorView {
                 assignmentTable.getSelectionModel().select(current);
             }
             populateAssignment(current);
+            if (current != null) showPropertiesTab(2);
             matrixView.refresh();
         });
         viewModel.roles().addListener((ListChangeListener<RoleNode>) change -> matrixView.refresh());
         viewModel.permissions().addListener((ListChangeListener<PermissionNode>) change -> matrixView.refresh());
         viewModel.assignments().addListener((ListChangeListener<PermissionAssignment>) change -> matrixView.refresh());
         matrixView.refresh();
+    }
+
+    private void showPropertiesTab(int index) {
+        if (workbench != null) workbench.activateSideDockModule(SideDockModuleId.PERMISSIONS);
+        if (index >= 0 && index < propertiesTabs.getTabs().size()) {
+            propertiesTabs.getSelectionModel().select(index);
+        }
     }
 
     private void populateRole(RoleNode role) {

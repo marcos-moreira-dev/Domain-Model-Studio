@@ -6,26 +6,41 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Selección normalizada del lienzo: nodos, conectores y un punto intermedio activo.
+ * Selección normalizada del lienzo: nodos, conectores y puntos intermedios activos.
  */
 public final class InteractiveCanvasSelection {
 
     private final Set<String> selectedNodeIds;
     private final Set<String> selectedConnectorIds;
-    private final SelectedBendPoint selectedBendPoint;
+    private final Set<SelectedBendPoint> selectedBendPoints;
 
     public InteractiveCanvasSelection(
             Set<String> selectedNodeIds,
             Set<String> selectedConnectorIds,
             SelectedBendPoint selectedBendPoint
     ) {
+        this(selectedNodeIds, selectedConnectorIds,
+                selectedBendPoint == null ? Set.of() : Set.of(selectedBendPoint), true);
+    }
+
+    private InteractiveCanvasSelection(
+            Set<String> selectedNodeIds,
+            Set<String> selectedConnectorIds,
+            Set<SelectedBendPoint> selectedBendPoints,
+            boolean normalizedSelection
+    ) {
         this.selectedNodeIds = normalizeSet(selectedNodeIds);
         this.selectedConnectorIds = normalizeSet(selectedConnectorIds);
-        this.selectedBendPoint = selectedBendPoint;
+        this.selectedBendPoints = Set.copyOf(selectedBendPoints == null ? Set.of() : selectedBendPoints);
     }
 
     public static InteractiveCanvasSelection empty() {
         return new InteractiveCanvasSelection(Set.of(), Set.of(), null);
+    }
+
+    public static InteractiveCanvasSelection of(
+            Set<String> nodeIds, Set<String> connectorIds, Set<SelectedBendPoint> bendPoints) {
+        return new InteractiveCanvasSelection(nodeIds, connectorIds, bendPoints, true);
     }
 
     public Set<String> selectedNodeIds() {
@@ -37,7 +52,11 @@ public final class InteractiveCanvasSelection {
     }
 
     public Optional<SelectedBendPoint> selectedBendPoint() {
-        return Optional.ofNullable(selectedBendPoint);
+        return selectedBendPoints.stream().findFirst();
+    }
+
+    public Set<SelectedBendPoint> selectedBendPoints() {
+        return Set.copyOf(selectedBendPoints);
     }
 
     public boolean isNodeSelected(String nodeId) {
@@ -49,7 +68,7 @@ public final class InteractiveCanvasSelection {
     }
 
     public boolean isEmpty() {
-        return selectedNodeIds.isEmpty() && selectedConnectorIds.isEmpty() && selectedBendPoint == null;
+        return selectedNodeIds.isEmpty() && selectedConnectorIds.isEmpty() && selectedBendPoints.isEmpty();
     }
 
     public InteractiveCanvasSelection withSingleNode(String nodeId) {
@@ -71,6 +90,11 @@ public final class InteractiveCanvasSelection {
 
     public InteractiveCanvasSelection withBendPoint(String connectorId, int index) {
         return new InteractiveCanvasSelection(Set.of(), Set.of(requireText(connectorId)), new SelectedBendPoint(connectorId, index));
+    }
+
+    public InteractiveCanvasSelection withNodesConnectorsAndBendPoints(
+            Set<String> nodeIds, Set<String> connectorIds, Set<SelectedBendPoint> bendPoints) {
+        return new InteractiveCanvasSelection(nodeIds, connectorIds, bendPoints, true);
     }
 
     public InteractiveCanvasSelection withNodes(Set<String> nodeIds) {

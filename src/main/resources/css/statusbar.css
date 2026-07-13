@@ -25,6 +25,31 @@
     -fx-border-width: 1 0 0 0;
     -fx-padding: 0;
 }
+.status-right-area {
+    -fx-alignment: center-right;
+    -fx-padding: 3 6 3 4;
+}
+.status-operation-box {
+    -fx-alignment: center-left;
+    -fx-padding: 4 8 4 8;
+    -fx-background-color: rgba(255, 255, 255, 0.64);
+    -fx-border-color: #b8c2cc;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+}
+.status-operation-label {
+    -fx-min-width: 155;
+    -fx-pref-width: 190;
+    -fx-max-width: 240;
+    -fx-text-fill: #33485d;
+    -fx-font-size: 10px;
+}
+.status-operation-progress {
+    -fx-min-width: 120;
+    -fx-pref-width: 150;
+    -fx-max-width: 180;
+    -fx-pref-height: 7;
+}
 .status-focus-mode-toggle {
     -fx-padding: 5 10 5 10;
     -fx-background-color: linear-gradient(to bottom, #ffffff, #e9edf2);
@@ -39,8 +64,8 @@
     -fx-border-color: -dms-accent-border;
 }
 .status-focus-mode-toggle:selected {
-    -fx-background-color: linear-gradient(to bottom, #dceeff, #c8e2fb);
-    -fx-border-color: #4e86bd;
+    -fx-background-color: linear-gradient(to bottom, #eef3f7, #e3eaf0);
+    -fx-border-color: #8195a8;
 }
 .status-focus-mode-content {
     -fx-alignment: center-left;
@@ -61,7 +86,7 @@
     -fx-stroke-line-join: round;
 }
 .status-focus-mode-toggle:selected .status-focus-mode-icon {
-    -fx-background-color: #2f6fa9;
+    -fx-background-color: #607f9b;
 }
 .status-focus-mode-toggle:selected .status-focus-mode-glyph {
     -fx-stroke: white;
@@ -86,6 +111,6 @@
 }
 .status-focus-mode-toggle:selected .status-focus-mode-state {
     -fx-text-fill: white;
-    -fx-background-color: #2f6fa9;
-    -fx-border-color: #255d91;
+    -fx-background-color: #607f9b;
+    -fx-border-color: #506b83;
 }

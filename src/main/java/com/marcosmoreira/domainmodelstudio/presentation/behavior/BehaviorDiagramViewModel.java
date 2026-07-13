@@ -1,22 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.behavior;
-import com.marcosmoreira.domainmodelstudio.application.behavior.AddBehaviorEdgeUseCase;
-import com.marcosmoreira.domainmodelstudio.application.behavior.AddBehaviorNodeUseCase;
-import com.marcosmoreira.domainmodelstudio.application.behavior.BehaviorDiagramValidationResult;
-import com.marcosmoreira.domainmodelstudio.application.behavior.MoveSequenceMessageUseCase;
-import com.marcosmoreira.domainmodelstudio.application.behavior.RemoveBehaviorItemUseCase;
-import com.marcosmoreira.domainmodelstudio.application.behavior.UpdateBehaviorEdgeUseCase;
-import com.marcosmoreira.domainmodelstudio.application.behavior.UpdateBehaviorNodeUseCase;
-import com.marcosmoreira.domainmodelstudio.application.behavior.ValidateBehaviorDiagramUseCase;
-import com.marcosmoreira.domainmodelstudio.application.visual.VisualElementLayoutIds;
-import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
-import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
-import com.marcosmoreira.domainmodelstudio.application.visual.UseCaseBoundaryLayoutSupport;
-import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorDiagramDocument;
-import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorDiagramKind;
-import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorEdge;
-import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorEdgeKind;
-import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorNode;
-import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorNodeKind;
+import com.marcosmoreira.domainmodelstudio.application.behavior.*;
+import com.marcosmoreira.domainmodelstudio.application.visual.*;
+import com.marcosmoreira.domainmodelstudio.domain.behavior.*;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.ProjectChangeSupport;
@@ -30,16 +15,11 @@ import java.util.function.BooleanSupplier;
 import java.io.IOException;
 import java.nio.file.Path;
 import com.marcosmoreira.domainmodelstudio.presentation.exportable.ExportPngAction;
-import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualProjectPatchSupport;
-import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualDiagramViewActions;
-import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualLayerOrderViewModelSupport;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.*;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
-import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.VisualNodeSizeViewModelSupport;
-/** ViewModel común de BPMN básico y UML de comportamiento. */
 public final class BehaviorDiagramViewModel {
     private final AddBehaviorNodeUseCase addNodeUseCase;
     private final AddBehaviorEdgeUseCase addEdgeUseCase;
@@ -59,8 +39,12 @@ public final class BehaviorDiagramViewModel {
     private final ObjectProperty<BehaviorEdge> selectedEdge = new SimpleObjectProperty<>();
     private DiagramProject currentProject;
     private BehaviorDiagramDocument currentDocument;
+    private BehaviorDiagramDocument layoutDocument;
+    private BehaviorEdgeKind pendingEdgeKind;
+    private String pendingEdgeSourceNodeId = "";
     private final ProjectChangeSupport projectChangeSupport = new ProjectChangeSupport();
     private final VisualDiagramViewActions viewActions;
+    private final UseCaseCanvasFocusState useCaseFocus = new UseCaseCanvasFocusState();
     public BehaviorDiagramViewModel(
             AddBehaviorNodeUseCase addNodeUseCase,
             AddBehaviorEdgeUseCase addEdgeUseCase,
@@ -103,29 +87,37 @@ public final class BehaviorDiagramViewModel {
     public ObjectProperty<BehaviorEdge> selectedEdgeProperty() { return selectedEdge; }
     public DiagramProject currentProject() { return currentProject; }
     public BehaviorDiagramDocument currentDocument() { return currentDocument; }
+    public void updateUseCaseFocus(boolean enabled) { BehaviorNode node = selectedNode.get(); useCaseFocus.update(enabled, currentDocument, node == null ? "" : node.id()); }
+    public double useCaseNodeOpacity(String nodeId) { return useCaseFocus.nodeOpacity(nodeId); }
+    public double useCaseEdgeOpacity(String edgeId) { return useCaseFocus.edgeOpacity(edgeId); }
+    public String useCaseFocusFingerprint() { return useCaseFocus.fingerprint(); }
     public boolean active() { return currentProject != null && currentDocument != null; }
-    public BehaviorDiagramKind currentKind() { return currentDocument == null ? BehaviorDiagramKind.BPMN_BASIC : currentDocument.diagramKind(); }
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); } public BehaviorDiagramKind currentKind() { return currentDocument == null ? BehaviorDiagramKind.BPMN_BASIC : currentDocument.diagramKind(); }
     public String title() { return currentDocument == null ? "Diagrama de comportamiento" : currentDocument.diagramKind().displayName(); }
     public void loadProject(DiagramProject project) {
         projectChangeSupport.runLoading(() -> {
             currentProject = visualLayoutService.ensureVisualLayout(Objects.requireNonNull(project, "project"));
             BehaviorDiagramKind kind = BehaviorDiagramKind.fromDiagramTypeId(currentProject.metadata().diagramTypeId());
             currentDocument = currentProject.behaviorDiagram().orElseGet(() -> BehaviorDiagramDocument.blank(currentProject.metadata().title(), kind));
+            layoutDocument = currentDocument;
             refreshLists();
             selectedNode.set(nodes.isEmpty() ? null : nodes.get(0));
             selectedEdge.set(null);
+            cancelPendingEdgeCreationSilently();
         });
     }
     public void clear() {
         projectChangeSupport.runLoading(() -> {
             currentProject = null;
             currentDocument = null;
+            layoutDocument = null;
             nodes.clear();
             edges.clear();
             availableNodeKinds.clear();
             availableEdgeKinds.clear();
             selectedNode.set(null);
             selectedEdge.set(null);
+            cancelPendingEdgeCreationSilently();
         });
     }
     public void addNode(BehaviorNodeKind kind) {
@@ -139,18 +131,41 @@ public final class BehaviorDiagramViewModel {
     }
     public void addEdge(BehaviorEdgeKind kind) {
         if (!ensureDocument("No hay diagrama abierto para agregar relaciones.")) return;
-        BehaviorNode source = selectedNode.get();
-        BehaviorNode target = firstDifferentNode(source == null ? "" : source.id());
-        if (source == null || target == null) {
-            statusConsumer.accept("Crea y selecciona al menos dos elementos para agregar una relación.");
-            return;
+        pendingEdgeKind = kind == null ? currentKind().defaultEdgeKind() : kind;
+        pendingEdgeSourceNodeId = "";
+        selectedEdge.set(null);
+        statusConsumer.accept("Agregar " + pendingEdgeKind.displayName() + ": selecciona el elemento origen.");
+    }
+    public boolean edgeCreationActive() { return pendingEdgeKind != null; }
+    public boolean handlePendingEdgeNode(String nodeId) {
+        if (!edgeCreationActive()) return false;
+        BehaviorNode node = nodes.stream().filter(candidate -> candidate.id().equals(nodeId)).findFirst().orElse(null);
+        if (node == null) {
+            statusConsumer.accept("No existe el elemento seleccionado para crear la relación.");
+            return true;
+        }
+        if (pendingEdgeSourceNodeId.isBlank()) {
+            pendingEdgeSourceNodeId = node.id();
+            selectNodeById(node.id());
+            statusConsumer.accept("Origen seleccionado: " + node.displayName() + ". Selecciona el destino.");
+            return true;
         }
         try {
-            applyDocument(addEdgeUseCase.add(currentDocument, source.id(), target.id(), kind), "Relación agregada.");
+            applyDocument(addEdgeUseCase.add(currentDocument, pendingEdgeSourceNodeId, node.id(), pendingEdgeKind), "Relación agregada.");
             selectLastEdge();
+            cancelPendingEdgeCreationSilently();
         } catch (IllegalArgumentException exception) {
             statusConsumer.accept("No se pudo agregar relación: " + exception.getMessage());
         }
+        return true;
+    }
+    public void cancelPendingEdgeCreation() {
+        if (edgeCreationActive()) statusConsumer.accept("Creación de relación cancelada.");
+        cancelPendingEdgeCreationSilently();
+    }
+    private void cancelPendingEdgeCreationSilently() {
+        pendingEdgeKind = null;
+        pendingEdgeSourceNodeId = "";
     }
     public void removeSelected() {
         if (!ensureDocument("No hay diagrama abierto para eliminar elementos.")) return;
@@ -324,6 +339,7 @@ public final class BehaviorDiagramViewModel {
             statusConsumer.accept("No se pudo mover elemento: " + exception.getMessage());
         }
     }
+    public void moveNodesBy(java.util.Set<DiagramElementId> ids, double dx, double dy) { if (ensureProjectForLayout("No hay diagrama de comportamiento abierto.")) CanvasAtomicNodeMoveSupport.move(currentProject, ids, dx, dy, visualLayoutService, project -> currentProject = project, this::notifyProjectChanged, statusConsumer, "Elemento movido.", "Selección movida.", "No se pudo mover la selección: "); }
     public void resizeSequenceFragmentTo(String nodeId, double width, double height) {
         if (!ensureProjectForLayout("No hay diagrama de secuencia abierto.")) return;
         try {
@@ -363,8 +379,14 @@ public final class BehaviorDiagramViewModel {
         }
         return resized;
     }
-
     public void reorganizeLayout() { if (!ensureProjectForLayout("No hay diagrama activo para autoorganizar.")) return; currentProject = visualLayoutService.regenerateVisualLayout(currentProject.withBehaviorDiagram(currentDocument)); notifyProjectChanged(); statusConsumer.accept("Diagrama autoorganizado según su semántica visual."); }
+    public boolean applyReorganizedProject(DiagramProject expectedProject, DiagramProject reorganizedProject) {
+        if (currentProject != expectedProject || reorganizedProject == null) return false;
+        currentProject = reorganizedProject; currentDocument = reorganizedProject.behaviorDiagram().orElse(currentDocument);
+        layoutDocument = currentDocument; notifyProjectChanged();
+        statusConsumer.accept("Diagrama autoorganizado según su semántica visual.");
+        return true;
+    }
     public BehaviorDiagramValidationResult validateDocument() {
         if (!ensureDocument("No hay diagrama abierto para validar.")) {
             return new BehaviorDiagramValidationResult(List.of("No hay diagrama abierto."));
@@ -381,14 +403,15 @@ public final class BehaviorDiagramViewModel {
         refreshLists();
         if (currentProject != null) {
             currentProject = visualLayoutService.ensureVisualLayout(currentProject.withBehaviorDiagram(updatedDocument));
+            layoutDocument = updatedDocument;
             projectChangeSupport.notifyChanged(currentProject);
         }
         statusConsumer.accept(statusMessage);
     }
     private void ensureCurrentLayout() {
-        if (currentProject != null) {
-            currentProject = visualLayoutService.ensureVisualLayout(currentProject);
-        }
+        if (currentProject == null || layoutDocument == currentDocument) return;
+        currentProject = visualLayoutService.ensureVisualLayout(currentProject);
+        layoutDocument = currentDocument;
     }
     private boolean ensureProjectForLayout(String message) {
         if (currentProject == null || currentDocument == null) {
@@ -399,26 +422,15 @@ public final class BehaviorDiagramViewModel {
         return true;
     }
     public void patchCurrentProject(java.util.function.UnaryOperator<DiagramProject> patch, String statusMessage) {
-        VisualProjectPatchSupport.apply(
-                currentProject,
-                patch,
-                statusConsumer,
-                statusMessage,
-                updatedProject -> currentProject = updatedProject,
-                this::notifyProjectChanged
-        );
+        VisualProjectPatchSupport.apply(currentProject, patch, statusConsumer, statusMessage,
+                updatedProject -> currentProject = updatedProject, this::notifyProjectChanged);
     }
-    private void notifyProjectChanged() {
-        projectChangeSupport.notifyChanged(currentProject);
-    }
+    private void notifyProjectChanged() { projectChangeSupport.notifyChanged(currentProject); }
     private void refreshLists() {
         nodes.setAll(currentDocument == null ? List.of() : currentDocument.nodes());
         edges.setAll(currentDocument == null ? List.of() : currentDocument.edges());
         availableNodeKinds.setAll(currentDocument == null ? List.of() : currentDocument.diagramKind().nodeKinds());
         availableEdgeKinds.setAll(currentDocument == null ? List.of() : currentDocument.diagramKind().edgeKinds());
-    }
-    private BehaviorNode firstDifferentNode(String nodeId) {
-        return nodes.stream().filter(node -> !node.id().equals(nodeId)).findFirst().orElse(null);
     }
     private void selectLastNode() { if (!nodes.isEmpty()) selectedNode.set(nodes.get(nodes.size() - 1)); }
     private void selectLastEdge() { if (!edges.isEmpty()) selectedEdge.set(edges.get(edges.size() - 1)); }
@@ -431,10 +443,7 @@ public final class BehaviorDiagramViewModel {
         return false;
     }
     private boolean ensureDocument(String message) {
-        if (currentDocument == null) {
-            statusConsumer.accept(message);
-            return false;
-        }
+        if (currentDocument == null) { statusConsumer.accept(message); return false; }
         return true;
     }
 }

@@ -58,4 +58,4 @@ description: "Casos de uso observables para roles implementados ADMIN y SECRETAR
 - Administrador -> Administrar usuarios
 - Gestionar estudiantes -> Validar datos obligatorios: <<include>>
 - Asignar sección vigente -> Validar datos obligatorios: <<include>>
-- Registrar calificaciones -> Corregir calificación: <<extend>>
+- Corregir calificación -> Registrar calificaciones: <<extend>>

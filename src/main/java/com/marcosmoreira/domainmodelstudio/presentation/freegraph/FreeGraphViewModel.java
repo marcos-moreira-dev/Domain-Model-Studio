@@ -14,12 +14,14 @@ import com.marcosmoreira.domainmodelstudio.domain.freegraph.FreeGraphEdge;
 import com.marcosmoreira.domainmodelstudio.domain.freegraph.FreeGraphEdgeDirection;
 import com.marcosmoreira.domainmodelstudio.domain.freegraph.FreeGraphKind;
 import com.marcosmoreira.domainmodelstudio.domain.freegraph.FreeGraphNode;
+import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.domain.layout.BendPoint;
 import com.marcosmoreira.domainmodelstudio.domain.layout.ConnectorLayout;
 import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramLayout;
 import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramPoint;
 import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.InteractiveCanvasSelection;
+import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasNodeEmphasis;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.FreeGraphSelectionTransferPayload;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.VisualSelectionClipboard;
 import com.marcosmoreira.domainmodelstudio.presentation.visualtransfer.VisualSelectionTransferPayload;
@@ -37,6 +39,7 @@ import java.util.function.Consumer;
 public final class FreeGraphViewModel extends FreeGraphViewModelCore {
 
     private InteractiveCanvasSelection lastCanvasSelection = InteractiveCanvasSelection.empty();
+    private final FreeGraphCanvasFocusState canvasFocus = new FreeGraphCanvasFocusState();
 
     public FreeGraphViewModel(
             AddFreeGraphNodeUseCase addNodeUseCase,
@@ -54,6 +57,15 @@ public final class FreeGraphViewModel extends FreeGraphViewModelCore {
     public void rememberCanvasSelection(InteractiveCanvasSelection selection) {
         lastCanvasSelection = selection == null ? InteractiveCanvasSelection.empty() : selection;
     }
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); }
+    public void updateNeighborhoodFocus(boolean enabled) {
+        FreeGraphNode node = selectedNode.get();
+        canvasFocus.update(enabled, node == null ? "" : node.id(), currentDocument == null ? List.of() : currentDocument.edges());
+    }
+    public double neighborhoodNodeOpacity(String id) { return canvasFocus.nodeOpacity(id); }
+    public double neighborhoodEdgeOpacity(String id) { return canvasFocus.edgeOpacity(id); }
+    public CanvasNodeEmphasis neighborhoodNodeEmphasis(String id) { return canvasFocus.emphasis(id); }
+    public String neighborhoodFocusFingerprint() { return canvasFocus.fingerprint(); }
 
     public boolean copyCurrentSelectionToClipboard() {
         return copySelectionToClipboard(lastCanvasSelection);
@@ -358,22 +370,7 @@ public final class FreeGraphViewModel extends FreeGraphViewModelCore {
         if (!ensureDocument("No hay grafo abierto.")) {
             return;
         }
-        FreeGraphNode source = selectedNode.get();
-        if (source == null) {
-            statusConsumer.accept("Selecciona un nodo para agregar relación.");
-            return;
-        }
-        FreeGraphNode target = firstDifferentNode(source.id());
-        if (target == null) {
-            target = source;
-        }
-        try {
-            applyDocument(addEdgeUseCase.addEdge(currentDocument, source.id(), target.id(),
-                    defaultDirection(), target == source ? "autorrelación" : "relaciona"), "Relación agregada.");
-            selectLastEdge();
-        } catch (IllegalArgumentException exception) {
-            statusConsumer.accept("No se pudo agregar relación: " + exception.getMessage());
-        }
+        activateAddEdgeTool();
     }
 
     public void addNodeAt(double x, double y) {
@@ -504,6 +501,18 @@ public final class FreeGraphViewModel extends FreeGraphViewModelCore {
         currentProject = visualLayoutService.regenerateVisualLayout(currentProject.withFreeGraph(currentDocument));
         notifyProjectChanged();
         statusConsumer.accept("Grafo libre autoorganizado.");
+    }
+
+    public boolean applyReorganizedProject(DiagramProject expectedProject, DiagramProject reorganizedProject) {
+        if (currentProject != expectedProject || reorganizedProject == null) {
+            return false;
+        }
+        currentProject = reorganizedProject;
+        currentDocument = reorganizedProject.freeGraph().orElse(currentDocument);
+        markLayoutCurrent();
+        notifyProjectChanged();
+        statusConsumer.accept("Grafo libre autoorganizado.");
+        return true;
     }
 
     public String nodeLabel(String nodeId) {

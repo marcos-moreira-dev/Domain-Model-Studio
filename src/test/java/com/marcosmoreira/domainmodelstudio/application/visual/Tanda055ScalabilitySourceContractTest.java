@@ -20,6 +20,8 @@ class Tanda055ScalabilitySourceContractTest {
                 "src/main/java/com/marcosmoreira/domainmodelstudio/application/visual/UmlClassHierarchicalLayoutPolicy.java"));
         String service = Files.readString(Path.of(
                 "src/main/java/com/marcosmoreira/domainmodelstudio/application/visual/VisualLayoutService.java"));
+        String batch = Files.readString(Path.of(
+                "src/main/java/com/marcosmoreira/domainmodelstudio/application/visual/VisualLayoutBatchGenerator.java"));
 
         assertTrue(layoutPolicy.contains("UmlClassSubgraphPackingPolicy"));
         assertTrue(layoutPolicy.contains("placementByClassId"));
@@ -28,6 +30,7 @@ class Tanda055ScalabilitySourceContractTest {
         assertTrue(hierarchy.contains("FenwickTree"));
         assertTrue(hierarchy.contains("ReferenceIndex.from(edges)"));
         assertTrue(service.contains("UmlClassRoutingContext routingContext"));
-        assertTrue(service.contains("umlClassRoutingService.prepare(nodes, references)"));
+        assertTrue(batch.contains("umlRouting.prepare(nodes, safe)"));
+        assertTrue(batch.contains("graphRoutes.get(reference.layoutId())"));
     }
 }

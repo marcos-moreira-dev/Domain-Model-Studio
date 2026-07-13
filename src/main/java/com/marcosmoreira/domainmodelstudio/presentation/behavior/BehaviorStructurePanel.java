@@ -3,13 +3,16 @@ package com.marcosmoreira.domainmodelstudio.presentation.behavior;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorDiagramKind;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorEdge;
 import com.marcosmoreira.domainmodelstudio.domain.behavior.BehaviorNode;
+import com.marcosmoreira.domainmodelstudio.application.behavior.UseCaseNeighborhoodQuery;
 import com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas.CanvasSelectionSynchronizationGuard;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockCollectionSizingPolicy;
 import java.util.Objects;
 import javafx.collections.ListChangeListener;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Tab;
@@ -17,7 +20,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import com.marcosmoreira.domainmodelstudio.presentation.workbench.WorkbenchPanelSupport;
 
 /** Panel izquierdo de diagramas de comportamiento montado como slot común. */
 final class BehaviorStructurePanel {
@@ -27,8 +29,12 @@ final class BehaviorStructurePanel {
     private final VBox root = new VBox(10);
     private final CanvasSelectionSynchronizationGuard selectionSyncGuard = new CanvasSelectionSynchronizationGuard();
     private final ListView<BehaviorNode> nodeList = new ListView<>();
+    private final FilteredList<BehaviorNode> visibleNodes;
     private final VBox flowBox = new VBox(6);
     private final ListView<BehaviorEdge> flowList = new ListView<>();
+    private final FilteredList<BehaviorEdge> visibleEdges;
+    private final CheckBox relatedUseCaseOnly = new CheckBox("Ver actores, casos de uso y relaciones vinculadas");
+    private final UseCaseNeighborhoodQuery useCaseNeighborhoodQuery = new UseCaseNeighborhoodQuery();
     private final VBox sequenceTimelineBox = new VBox(6);
     private final ListView<BehaviorEdge> sequenceMessageList = new ListView<>();
     private final TabPane tabs = new TabPane();
@@ -39,6 +45,8 @@ final class BehaviorStructurePanel {
     BehaviorStructurePanel(BehaviorDiagramViewModel viewModel, Runnable refreshCanvas) {
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel");
         this.refreshCanvas = refreshCanvas == null ? () -> { } : refreshCanvas;
+        this.visibleNodes = new FilteredList<>(viewModel.nodes());
+        this.visibleEdges = new FilteredList<>(viewModel.edges());
         build();
         bindViewModel();
         refreshContextualTabs();
@@ -54,11 +62,11 @@ final class BehaviorStructurePanel {
         Label help = new Label("Selecciona un elemento de comportamiento; puedes moverlo en el lienzo.");
         help.getStyleClass().add("behavior-panel-help");
         help.setWrapText(true);
-        nodeList.setItems(viewModel.nodes());
+        nodeList.setItems(visibleNodes);
         nodeList.getStyleClass().add("behavior-node-list");
         nodeList.setCellFactory(ignored -> new NodeCell());
         SideDockCollectionSizingPolicy.configureListView(nodeList);
-        flowList.setItems(viewModel.edges());
+        flowList.setItems(visibleEdges);
         flowList.getStyleClass().add("behavior-flow-list");
         flowList.setCellFactory(ignored -> new EdgeCell(viewModel));
         SideDockCollectionSizingPolicy.configureListView(flowList);
@@ -88,12 +96,16 @@ final class BehaviorStructurePanel {
         relationsTab = tab("Relaciones", flowBox);
         sequenceTab = tab("Secuencia", sequenceTimelineBox);
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        root.getChildren().addAll(help, WorkbenchPanelSupport.emptySelectionCard("un elemento o una relación"), tabs);
+        relatedUseCaseOnly.setWrapText(true);
+        relatedUseCaseOnly.getStyleClass().add("behavior-use-case-neighborhood-filter");
+        relatedUseCaseOnly.setTooltip(new Tooltip("Al seleccionar un caso de uso, limita Estructura a su vecindad directa sin ocultar elementos del lienzo."));
+        relatedUseCaseOnly.selectedProperty().addListener((observable, previous, current) -> refreshUseCaseNeighborhood());
+        root.getChildren().addAll(help, relatedUseCaseOnly, tabs);
     }
 
     private void bindViewModel() {
-        viewModel.nodes().addListener((ListChangeListener<BehaviorNode>) change -> refreshContextualTabs());
-        viewModel.edges().addListener((ListChangeListener<BehaviorEdge>) change -> refreshContextualTabs());
+        viewModel.nodes().addListener((ListChangeListener<BehaviorNode>) change -> refreshUseCaseNeighborhood());
+        viewModel.edges().addListener((ListChangeListener<BehaviorEdge>) change -> refreshUseCaseNeighborhood());
         nodeList.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (selectionSyncGuard.active() || current == null) {
                 return;
@@ -101,6 +113,7 @@ final class BehaviorStructurePanel {
             viewModel.selectNodeById(current.id());
             refreshCanvas.run();
             refreshContextualTabs();
+            refreshUseCaseNeighborhood();
         });
         flowList.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (selectionSyncGuard.active() || current == null) {
@@ -110,6 +123,7 @@ final class BehaviorStructurePanel {
             selectionSyncGuard.runGuarded(() -> nodeList.getSelectionModel().clearSelection());
             refreshCanvas.run();
             refreshContextualTabs();
+            refreshUseCaseNeighborhood();
         });
         sequenceMessageList.getSelectionModel().selectedItemProperty().addListener((observable, previous, current) -> {
             if (selectionSyncGuard.active() || current == null) {
@@ -129,6 +143,7 @@ final class BehaviorStructurePanel {
                 }
             });
             refreshContextualTabs();
+            refreshUseCaseNeighborhood();
         });
         viewModel.selectedEdgeProperty().addListener((observable, previous, current) -> {
             selectionSyncGuard.runGuarded(() -> {
@@ -149,6 +164,8 @@ final class BehaviorStructurePanel {
     }
 
     private void refreshContextualTabs() {
+        relatedUseCaseOnly.setVisible(viewModel.currentKind() == BehaviorDiagramKind.UML_USE_CASE);
+        relatedUseCaseOnly.setManaged(relatedUseCaseOnly.isVisible());
         boolean sequence = viewModel.currentKind() == BehaviorDiagramKind.UML_SEQUENCE;
         if (tabs.getTabs().isEmpty()) {
             tabs.getTabs().add(elementsTab);
@@ -168,6 +185,19 @@ final class BehaviorStructurePanel {
                 tabs.getTabs().add(relationsTab);
             }
         }
+    }
+
+    private void refreshUseCaseNeighborhood() {
+        BehaviorNode selected = viewModel.selectedNodeProperty().get();
+        UseCaseNeighborhoodQuery.Neighborhood neighborhood = relatedUseCaseOnly.isSelected()
+                ? useCaseNeighborhoodQuery.find(viewModel.currentDocument(), selected == null ? "" : selected.id())
+                : UseCaseNeighborhoodQuery.Neighborhood.empty();
+        visibleNodes.setPredicate(node -> !relatedUseCaseOnly.isSelected()
+                || !neighborhood.available() || neighborhood.nodeIds().contains(node.id()));
+        visibleEdges.setPredicate(edge -> !relatedUseCaseOnly.isSelected()
+                || !neighborhood.available() || neighborhood.edgeIds().contains(edge.id()));
+        viewModel.updateUseCaseFocus(relatedUseCaseOnly.isSelected());
+        refreshCanvas.run();
     }
 
 

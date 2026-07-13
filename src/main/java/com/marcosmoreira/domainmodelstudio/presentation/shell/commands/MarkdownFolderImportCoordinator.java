@@ -125,7 +125,7 @@ public final class MarkdownFolderImportCoordinator {
         MarkdownImportedProjectBatchOpener opener = new MarkdownImportedProjectBatchOpener(
                 projectTabOpener,
                 visualPreparationUseCase,
-                context.shellState()::updateStatus);
+                context.shellState());
         opener.open(result, openedCount -> {
             updateStatus(result, openedCount);
             showSummary(result);

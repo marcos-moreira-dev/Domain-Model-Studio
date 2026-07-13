@@ -6,6 +6,7 @@ import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramLayout;
 import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Política geométrica mínima para que módulos, pantallas, carriles y límites
@@ -105,13 +106,7 @@ public final class ContainerAutoExpansionPolicy {
         if (nodeIds == null || nodeIds.isEmpty()) {
             return project;
         }
-        DiagramLayout updated = project.layouts().activeLayout();
-        for (DiagramElementId nodeId : nodeIds) {
-            NodeLayout current = updated.nodeFor(nodeId).orElse(null);
-            if (current != null && current.visible()) {
-                updated = updated.withNode(current.translatedBy(deltaX, deltaY));
-            }
-        }
+        DiagramLayout updated = project.layouts().activeLayout().moveNodesBy(Set.copyOf(nodeIds), deltaX, deltaY);
         return project.withLayouts(project.layouts().withLayout(updated));
     }
 

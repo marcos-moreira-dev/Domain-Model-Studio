@@ -176,8 +176,12 @@ public final class RolesPermissionsViewModel {
             statusConsumer.accept("Crea al menos un rol y un permiso antes de asignar.");
             return;
         }
-        RoleNode role = selectedRole.get() == null ? roles.get(0) : selectedRole.get();
-        PermissionNode permission = selectedPermission.get() == null ? permissions.get(0) : selectedPermission.get();
+        RoleNode role = selectedRole.get();
+        PermissionNode permission = selectedPermission.get();
+        if (role == null || permission == null) {
+            statusConsumer.accept("Selecciona explícitamente un rol y un permiso antes de asignar.");
+            return;
+        }
         applyDocument(addAssignmentUseCase.add(currentDocument, role.id(), permission.id()), "Permiso asignado a rol.");
         selectedAssignment.set(lastOrNull(assignments));
     }

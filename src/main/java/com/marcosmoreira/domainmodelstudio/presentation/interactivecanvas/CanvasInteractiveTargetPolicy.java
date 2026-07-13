@@ -27,10 +27,53 @@ final class CanvasInteractiveTargetPolicy {
         if (!(target instanceof Node node)) {
             return false;
         }
+        CanvasInteractionTargetKind semanticKind = CanvasInteractionTargetMetadata.resolve(node, surface.root());
+        if (semanticKind != CanvasInteractionTargetKind.UNKNOWN) {
+            return semanticKind == CanvasInteractionTargetKind.BACKGROUND;
+        }
         if (isUseCaseSystemBoundary(node)) {
             return true;
         }
         return !isInteractive(node);
+    }
+
+    /**
+     * Indica si un target debe conservar prioridad absoluta sobre el hit-test de relaciones.
+     * Los filtros instalados en la raíz se ejecutan antes que los handlers del nodo; sin esta
+     * barrera una arista geométricamente situada detrás podía apropiarse del gesto.
+     */
+    boolean blocksConnectorGesture(Object target) {
+        if (!(target instanceof Node node)) {
+            return false;
+        }
+        CanvasInteractionTargetKind semanticKind = CanvasInteractionTargetMetadata.resolve(node, surface.root());
+        if (semanticKind.blocksConnectorPicking()) {
+            return true;
+        }
+        Node current = node;
+        while (current != null && current != surface.root()) {
+            if (isSurfaceLayer(current) || isSurfaceRoot(current)) {
+                return false;
+            }
+            if (current.getStyleClass().stream()
+                    .anyMatch(CanvasInteractiveTargetPolicy::connectorBlockingStyleClass)) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
+    }
+
+    /**
+     * Permite consultar una arista bajo fondo real o bajo el cuerpo vacío de un
+     * contenedor, sin convertir ese contenedor en fondo para selección por área.
+     */
+    boolean allowsConnectorGesture(Object target) {
+        if (isBackground(target)) {
+            return true;
+        }
+        return CanvasInteractionTargetMetadata.resolve(target, surface.root())
+                == CanvasInteractionTargetKind.CONTAINER_BACKGROUND;
     }
 
     private boolean isUseCaseSystemBoundary(Node node) {
@@ -103,5 +146,14 @@ final class CanvasInteractiveTargetPolicy {
                 || normalized.contains("message-group")
                 || normalized.contains("lifeline")
                 || normalized.contains("primitive-content");
+    }
+
+    private static boolean connectorBlockingStyleClass(String styleClass) {
+        String normalized = Objects.toString(styleClass, "").toLowerCase(java.util.Locale.ROOT);
+        return normalized.equals("canvas-node-view-root")
+                || normalized.contains("bend-point-handle")
+                || normalized.contains("resize-handle")
+                || normalized.contains("rotation-handle")
+                || normalized.contains("connector-label");
     }
 }

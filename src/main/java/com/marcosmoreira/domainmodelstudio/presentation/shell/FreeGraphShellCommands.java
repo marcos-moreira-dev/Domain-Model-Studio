@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.shell;
 
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
+import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
 import com.marcosmoreira.domainmodelstudio.presentation.freegraph.FreeGraphViewModel;
 import java.util.Objects;
 
@@ -11,17 +12,20 @@ final class FreeGraphShellCommands {
     private final ProjectValidationCoordinator validationCoordinator;
     private final SpecializedProjectSynchronizer projectSynchronizer;
     private final EditorActivationGuard activationGuard;
+    private final GraphAutoLayoutCoordinator layoutCoordinator;
 
     FreeGraphShellCommands(
             FreeGraphViewModel viewModel,
             ProjectValidationCoordinator validationCoordinator,
             SpecializedProjectSynchronizer projectSynchronizer,
-            EditorActivationGuard activationGuard
+            EditorActivationGuard activationGuard,
+            GraphAutoLayoutCoordinator layoutCoordinator
     ) {
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel");
         this.validationCoordinator = Objects.requireNonNull(validationCoordinator, "validationCoordinator");
         this.projectSynchronizer = Objects.requireNonNull(projectSynchronizer, "projectSynchronizer");
         this.activationGuard = Objects.requireNonNull(activationGuard, "activationGuard");
+        this.layoutCoordinator = Objects.requireNonNull(layoutCoordinator, "layoutCoordinator");
     }
 
     void synchronizeEdit(DiagramProject updatedProject) {
@@ -75,7 +79,12 @@ final class FreeGraphShellCommands {
     }
 
     void requestRegenerateLayout() {
-        viewModel.reorganizeLayout();
+        if (!ensureActive("autoorganizar")) return;
+        DiagramProject snapshot = viewModel.currentProject();
+        layoutCoordinator.run("Autoorganizando grafo libre…",
+                () -> new VisualLayoutService().regenerateVisualLayout(snapshot),
+                updated -> viewModel.applyReorganizedProject(snapshot, updated),
+                "Grafo libre autoorganizado.");
     }
 
     private boolean ensureActive(String action) {

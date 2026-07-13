@@ -60,7 +60,7 @@ public final class StructuredWorkbenchView {
     }
 
     public void activateSideDockModule(SideDockModuleId moduleId) {
-        sideDock.activate(moduleId);
+        sideDock.show(moduleId);
     }
 
     public void setPanelVisible(WorkbenchPanelSlot slot, boolean visible) {

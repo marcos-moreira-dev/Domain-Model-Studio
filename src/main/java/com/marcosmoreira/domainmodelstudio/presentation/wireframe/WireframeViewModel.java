@@ -130,6 +130,7 @@ public final class WireframeViewModel {
                 && DiagramTypeId.ADMIN_WIREFRAMES.equals(currentProject.metadata().diagramTypeId())
                 && currentDocument != null;
     }
+    public void reportRenderStatus(String message) { statusConsumer.accept(message); }
     public void loadProject(DiagramProject project) {
         projectChangeSupport.runLoading(() -> {
             currentProject = visualLayoutService.ensureVisualLayout(Objects.requireNonNull(project, "project"));

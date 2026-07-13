@@ -115,6 +115,8 @@ public final class DefaultVisualLayoutGenerator {
             new UmlClassPackedPlacementSupport();
     private static final UmlClassModuleLayoutPlanner UML_MODULE_LAYOUT =
             new UmlClassModuleLayoutPlanner();
+    private static final ModuleMapGridPlacementSupport MODULE_MAP_GRID_PLACEMENT =
+            new ModuleMapGridPlacementSupport();
 
     /**
      * Calcula posiciones iniciales en conjunto cuando el layout necesita respirar entre nodos.
@@ -132,6 +134,7 @@ public final class DefaultVisualLayoutGenerator {
         ArrayList<VisualNodeReference> umlNodes = new ArrayList<>();
         ArrayList<VisualNodeReference> freeGraphNodes = new ArrayList<>();
         ArrayList<VisualNodeReference> logicalGraphNodes = new ArrayList<>();
+        ArrayList<VisualNodeReference> moduleMapNodes = new ArrayList<>();
         for (VisualNodeReference node : nodes) {
             if (isUmlClassReference(node)) {
                 umlNodes.add(node);
@@ -139,12 +142,15 @@ public final class DefaultVisualLayoutGenerator {
                 freeGraphNodes.add(node);
             } else if (isLogicalBusinessGraphNodeReference(node)) {
                 logicalGraphNodes.add(node);
+            } else if (node.layoutId().value().startsWith("module:")) {
+                moduleMapNodes.add(node);
             } else {
                 positions.put(node.layoutId(), positionFor(node));
             }
         }
         positions.putAll(freeGraphPositionsFor(freeGraphNodes));
         positions.putAll(logicalBusinessGraphPositionsFor(logicalGraphNodes));
+        positions.putAll(MODULE_MAP_GRID_PLACEMENT.positionsFor(moduleMapNodes));
         positions.putAll(umlClassPositionsFor(umlNodes));
         return positions;
     }
@@ -203,7 +209,9 @@ public final class DefaultVisualLayoutGenerator {
             List<VisualNodeReference> columnNodes = entry.getValue();
             for (int row = 0; row < columnNodes.size(); row++) {
                 VisualNodeReference node = columnNodes.get(row);
-                positions.put(node.layoutId(), logicalBusinessGraphPositionFor(node, entry.getKey(), row));
+                positions.put(node.layoutId(), node.hasPackedCoordinates()
+                        ? DiagramPoint.of(node.packedX(), node.packedY())
+                        : logicalBusinessGraphPositionFor(node, entry.getKey(), row));
             }
         }
         return positions;
@@ -215,8 +223,8 @@ public final class DefaultVisualLayoutGenerator {
 
     private static DiagramPoint logicalBusinessGraphPositionFor(VisualNodeReference node, int column, int row) {
         double width = node == null ? 226.0 : node.preferredWidth();
-        double x = 80.0 + Math.max(0, column) * 300.0;
-        double y = 86.0 + Math.max(0, row) * 160.0;
+        double x = 100.0 + Math.max(0, column) * 420.0;
+        double y = 100.0 + Math.max(0, row) * 230.0;
         return DiagramPoint.of(x - Math.min(0.0, width - 226.0) / 2.0, y);
     }
 
@@ -246,7 +254,10 @@ public final class DefaultVisualLayoutGenerator {
                 .sorted(java.util.Comparator.comparingInt(VisualNodeReference::orderIndex))
                 .toList();
         for (int i = 0; i < ordered.size(); i++) {
-            positions.put(ordered.get(i).layoutId(), freeGraphPositionFor(ordered.get(i), ordered.size(), i));
+            VisualNodeReference node = ordered.get(i);
+            positions.put(node.layoutId(), node.hasPackedCoordinates()
+                    ? DiagramPoint.of(node.packedX(), node.packedY())
+                    : freeGraphPositionFor(node, ordered.size(), i));
         }
         return positions;
     }
@@ -600,4 +611,3 @@ public final class DefaultVisualLayoutGenerator {
     private record GridSize(double width, double height) {
     }
 }
-

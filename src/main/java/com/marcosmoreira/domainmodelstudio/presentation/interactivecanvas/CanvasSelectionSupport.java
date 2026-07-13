@@ -37,6 +37,11 @@ public final class CanvasSelectionSupport {
         selection = selection.withNodesAndConnectors(nodeIds, connectorIds);
     }
 
+    public void selectNodesConnectorsAndBendPoints(
+            Set<String> nodeIds, Set<String> connectorIds, Set<SelectedBendPoint> bendPoints) {
+        selection = selection.withNodesConnectorsAndBendPoints(nodeIds, connectorIds, bendPoints);
+    }
+
     public void selectBendPoint(String connectorId, int index) {
         selection = CanvasBendPointSelectionPolicy.selectBendPoint(connectorId, index);
     }

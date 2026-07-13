@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.shape.Circle;
 
@@ -63,18 +64,24 @@ public final class CanvasBendPointHandleRenderer {
     }
 
     private Node renderBendPointHandle(String connectorId, int index, BendPoint point, InteractiveCanvasModel model) {
-        Circle handle = createHandle(point, connectorOrPointSelected(connectorId, index, model));
+        Circle handle = createHandle(point, pointSelected(connectorId, index, model));
         final double[] lastCanvasX = {point.x()};
         final double[] lastCanvasY = {point.y()};
         final boolean[] moved = {false};
+        final boolean[] groupDrag = {false};
 
         handle.setOnMousePressed(event -> {
             if (event.getButton() != MouseButton.PRIMARY) {
                 return;
             }
-            bendPointController.select(connectorId, index);
-            if (!handle.getStyleClass().contains("interactive-canvas-bend-point-handle-selected")) {
-                handle.getStyleClass().add("interactive-canvas-bend-point-handle-selected");
+            SelectedBendPoint selectedPoint = new SelectedBendPoint(connectorId, index);
+            InteractiveCanvasSelection selection = adapter.selection();
+            groupDrag[0] = selection.selectedBendPoints().contains(selectedPoint)
+                    && (!selection.selectedNodeIds().isEmpty()
+                    || selection.selectedBendPoints().size() > 1);
+            if (!groupDrag[0]) {
+                bendPointController.select(connectorId, index);
+                markSelectedLocally(handle);
             }
             surface.root().requestFocus();
             event.consume();
@@ -84,8 +91,14 @@ public final class CanvasBendPointHandleRenderer {
                 return;
             }
             Point2D canvasPoint = canvasPointMapper.toCanvasPoint(event.getSceneX(), event.getSceneY());
+            double deltaX = canvasPoint.getX() - lastCanvasX[0];
+            double deltaY = canvasPoint.getY() - lastCanvasY[0];
             moveHandleLive(handle, lastCanvasX, lastCanvasY, canvasPoint);
-            bendPointController.move(connectorId, index, canvasPoint.getX(), canvasPoint.getY());
+            if (groupDrag[0]) {
+                adapter.moveSelectedNodesBy(deltaX, deltaY);
+            } else {
+                bendPointController.move(connectorId, index, canvasPoint.getX(), canvasPoint.getY());
+            }
             connectorVisualRegistry.updateLiveRoute(connectorId, adapter, drawingFacade);
             moved[0] = true;
             event.consume();
@@ -105,12 +118,25 @@ public final class CanvasBendPointHandleRenderer {
 
     private Circle createHandle(BendPoint point, boolean selected) {
         Circle handle = new Circle(point.x(), point.y(), BEND_POINT_RADIUS);
+        CanvasInteractionTargetMetadata.mark(handle, CanvasInteractionTargetKind.BEND_POINT);
         handle.getStyleClass().add("interactive-canvas-bend-point-handle");
         if (selected) {
             handle.getStyleClass().add("interactive-canvas-bend-point-handle-selected");
         }
         handle.setManaged(false);
         return handle;
+    }
+
+    private void markSelectedLocally(Circle selectedHandle) {
+        clearSelectedStyle(surface.layers().overlayLayer());
+        selectedHandle.getStyleClass().add("interactive-canvas-bend-point-handle-selected");
+    }
+
+    private static void clearSelectedStyle(Node node) {
+        node.getStyleClass().remove("interactive-canvas-bend-point-handle-selected");
+        if (node instanceof Parent parent) {
+            parent.getChildrenUnmodifiable().forEach(CanvasBendPointHandleRenderer::clearSelectedStyle);
+        }
     }
 
     private static void moveHandleLive(Circle handle, double[] lastCanvasX, double[] lastCanvasY, Point2D canvasPoint) {
@@ -120,18 +146,13 @@ public final class CanvasBendPointHandleRenderer {
         handle.setCenterY(lastCanvasY[0]);
     }
 
-    private boolean connectorOrPointSelected(String connectorId, int index, InteractiveCanvasModel model) {
-        return model.selection().isConnectorSelected(connectorId)
-                || model.selection().selectedBendPoint()
-                        .filter(selected -> selected.connectorId().equals(connectorId) && selected.index() == index)
-                        .isPresent();
+    private boolean pointSelected(String connectorId, int index, InteractiveCanvasModel model) {
+        return model.selection().selectedBendPoints().contains(new SelectedBendPoint(connectorId, index));
     }
 
     private boolean bendPointVisible(InteractiveCanvasConnector connector, InteractiveCanvasModel model) {
         return model.selection().isConnectorSelected(connector.id())
-                || model.selection().selectedBendPoint()
-                        .map(SelectedBendPoint::connectorId)
-                        .filter(connector.id()::equals)
-                        .isPresent();
+                || model.selection().selectedBendPoints().stream()
+                        .anyMatch(point -> point.connectorId().equals(connector.id()));
     }
 }

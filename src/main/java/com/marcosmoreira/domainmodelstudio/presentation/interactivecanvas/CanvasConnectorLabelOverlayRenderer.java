@@ -25,6 +25,7 @@ public final class CanvasConnectorLabelOverlayRenderer {
     private final CanvasPointMapper canvasPointMapper;
     private final Runnable refreshPreservingViewport;
     private final Runnable requestCanvasFocus;
+    private final CanvasConnectorLabelCollisionResolver collisionResolver = new CanvasConnectorLabelCollisionResolver();
     private Point2D connectorLabelDragAnchor;
 
     public CanvasConnectorLabelOverlayRenderer(
@@ -43,6 +44,10 @@ public final class CanvasConnectorLabelOverlayRenderer {
         this.canvasPointMapper = Objects.requireNonNull(canvasPointMapper, "El mapeador de coordenadas no puede ser null");
         this.refreshPreservingViewport = Objects.requireNonNull(refreshPreservingViewport, "El refresco no puede ser null");
         this.requestCanvasFocus = Objects.requireNonNull(requestCanvasFocus, "El foco del canvas no puede ser null");
+    }
+
+    public void beginRenderPass(InteractiveCanvasModel model) {
+        collisionResolver.beginPass(model);
     }
 
     public Node renderLabel(InteractiveCanvasConnector connector, InteractiveCanvasModel model) {
@@ -65,6 +70,10 @@ public final class CanvasConnectorLabelOverlayRenderer {
                 connector.kind(),
                 model.selection().isConnectorSelected(connector.id())
         );
+        Point2D resolvedPoint = collisionResolver.resolve(
+                labelPoint, label.getPrefWidth(), label.getPrefHeight());
+        label.relocate(resolvedPoint.getX() - label.getPrefWidth() / 2.0,
+                resolvedPoint.getY() - label.getPrefHeight() / 2.0);
         explicitStyleFor(connector.id()).ifPresent(style -> CanvasStyleApplier.applyTextStyle(label, style));
         label.setUserData(connector.id());
         label.setOnMousePressed(event -> {

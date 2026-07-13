@@ -20,20 +20,26 @@ class InteractiveCanvasDeferredDragCommitSourceTest {
     private static final Path UML_CENTER = Path.of(
             "src/main/java/com/marcosmoreira/domainmodelstudio/presentation/umlclass/UmlClassDiagramCenter.java"
     );
+    private static final Path CAPABILITIES = Path.of(
+            "src/main/java/com/marcosmoreira/domainmodelstudio/presentation/interactivecanvas/CanvasInteractionCapabilityResolver.java"
+    );
 
     @Test
-    void dragShouldUpdateLayoutInRealTimeAndCleanReleaseWithoutDoubleCommit() throws IOException {
+    void allInteractiveDiagramsShouldCommitDeferredWithoutMutatingContainersMidGesture() throws IOException {
         String nodeInteraction = Files.readString(NODE_INTERACTION, StandardCharsets.UTF_8);
         String nodeRegistry = Files.readString(NODE_REGISTRY, StandardCharsets.UTF_8);
+        String capabilities = Files.readString(CAPABILITIES, StandardCharsets.UTF_8);
 
         assertTrue(nodeRegistry.contains("previewNodeDrag"),
                 "El registro conserva el soporte de preview JavaFX para compatibilidad con gestos futuros.");
-        assertTrue(nodeInteraction.contains("nodeDragController.dragTo(canvasPoint.getX(), canvasPoint.getY())"),
-                "El layout persistente debe actualizarse en tiempo real durante MOUSE_DRAGGED.");
-        assertTrue(nodeInteraction.contains("El layout ya fue actualizado incrementalmente durante MOUSE_DRAGGED"),
-                "Al soltar el mouse no se debe aplicar el delta una segunda vez.");
-        assertFalse(nodeInteraction.contains("commitNodeMove(node.id(), state.dragLayoutAtStart, state.dragTotal);"),
-                "El release no debe confirmar otra vez un movimiento ya aplicado en tiempo real.");
+        assertTrue(capabilities.contains("CommitMode commit = CommitMode.ON_RELEASE"),
+                "Los contenedores no deben recalcularse mientras cambia el sistema de coordenadas del gesto.");
+        assertTrue(nodeInteraction.contains("interactionCapabilities.deferredCommit()"),
+                "El modo de commit debe venir de capacidades explícitas, no de condicionales dispersos por tipo.");
+        assertTrue(nodeInteraction.contains("commitNodeMove(node.id(), state.dragLayoutAtStart, state.dragTotal);"),
+                "El release debe confirmar una sola vez el movimiento diferido.");
+        assertTrue(nodeInteraction.contains("connectorPreviewLayer.show"),
+                "Las relaciones deben acompañar visualmente el preview sin mutar el proyecto.");
     }
 
     @Test

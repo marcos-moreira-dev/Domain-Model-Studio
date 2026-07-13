@@ -1,16 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.application.visual;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
-import com.marcosmoreira.domainmodelstudio.domain.layout.BendPoint;
-import com.marcosmoreira.domainmodelstudio.domain.layout.ConnectorLayout;
-import com.marcosmoreira.domainmodelstudio.domain.layout.ConnectorMarker;
-import com.marcosmoreira.domainmodelstudio.domain.layout.ConnectorPathKind;
-import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramLayout;
-import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramLayouts;
-import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramPoint;
-import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramSize;
-import com.marcosmoreira.domainmodelstudio.domain.layout.MarkerOrientation;
-import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
+import com.marcosmoreira.domainmodelstudio.domain.layout.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -31,7 +22,9 @@ public final class VisualLayoutService {
     private final VisualLayoutSpecificationFactory specificationFactory;
     private final DefaultVisualLayoutGenerator layoutGenerator;
     private final VisualCommentLayoutPreserver visualCommentLayoutPreserver = new VisualCommentLayoutPreserver();
-    private final UmlClassOrthogonalRoutingService umlClassRoutingService = new UmlClassOrthogonalRoutingService();
+    private final UmlClassOrthogonalRoutingService umlClassRoutingService = new UmlClassOrthogonalRoutingService(); private final GraphConnectorRoutingPolicy graphConnectorRoutingPolicy = new GraphConnectorRoutingPolicy();
+    private final SpecializedVisualLayoutCompletenessPolicy completenessPolicy = new SpecializedVisualLayoutCompletenessPolicy();
+    private final VisualLayoutBatchGenerator batchGenerator;
     public VisualLayoutService() {
         this(new VisualLayoutSpecificationFactory(), new DefaultVisualLayoutGenerator());
     }
@@ -39,6 +32,7 @@ public final class VisualLayoutService {
                                DefaultVisualLayoutGenerator layoutGenerator) {
         this.specificationFactory = Objects.requireNonNull(specificationFactory, "specificationFactory");
         this.layoutGenerator = Objects.requireNonNull(layoutGenerator, "layoutGenerator");
+        this.batchGenerator = new VisualLayoutBatchGenerator(layoutGenerator, umlClassRoutingService, graphConnectorRoutingPolicy);
     }
     /**
      * Asegura que el proyecto tenga layout para los elementos visuales esperados.
@@ -48,12 +42,18 @@ public final class VisualLayoutService {
      */
     public DiagramProject ensureVisualLayout(DiagramProject project) {
         Objects.requireNonNull(project, "project");
+        project = graphConnectorRoutingPolicy.normalizeLegacyAutomaticRoutes(project);
+        if (graphLayoutAlreadyComplete(project) || otherSpecializedLayoutAlreadyComplete(project)) {
+            return project;
+        }
+        VisualLayoutProgress.report("Construyendo especificación visual…", 0.03);
         VisualLayoutSpecification specification = specificationFactory.fromProject(project);
         if (specification.emptySpecification()) {
             return project;
         }
         DiagramLayout activeLayout = project.layouts().activeLayout();
         DiagramLayout reconciled = reconcile(activeLayout, specification);
+        VisualLayoutProgress.report("Layout visual listo.", 1.0);
         DiagramLayouts layouts = project.layouts().withLayout(reconciled);
         return project.withLayouts(layouts);
     }
@@ -92,23 +92,32 @@ public final class VisualLayoutService {
             return project;
         }
         DiagramLayout activeLayout = project.layouts().activeLayout();
-        List<NodeLayout> nodes = generatedNodes(specification.nodes());
-        List<ConnectorLayout> connectors = generatedConnectors(specification.connectors(), nodes);
+        List<NodeLayout> nodes = batchGenerator.nodes(specification.nodes());
+        List<ConnectorLayout> connectors = batchGenerator.connectors(specification.connectors(), nodes);
         DiagramLayout regenerated = new DiagramLayout(activeLayout.notation(), nodes, connectors);
         regenerated = new DiagramLayout(
                 regenerated.notation(),
                 visualCommentLayoutPreserver.appendFrom(activeLayout, regenerated.nodes()),
                 regenerated.connectors());
+        VisualLayoutProgress.report("Layout visual listo.", 1.0);
         return project.withLayouts(project.layouts().withLayout(regenerated));
     }
     public Optional<NodeLayout> nodeLayout(DiagramProject project, DiagramElementId elementId) {
         Objects.requireNonNull(project, "project");
         Objects.requireNonNull(elementId, "elementId");
+        Optional<NodeLayout> existing = project.layouts().activeLayout().nodeFor(elementId);
+        if (existing.isPresent()) {
+            return existing;
+        }
         return ensureVisualLayout(project).layouts().activeLayout().nodeFor(elementId);
     }
     public Optional<ConnectorLayout> connectorLayout(DiagramProject project, DiagramElementId connectorId) {
         Objects.requireNonNull(project, "project");
         Objects.requireNonNull(connectorId, "connectorId");
+        Optional<ConnectorLayout> existing = project.layouts().activeLayout().connectorById(connectorId);
+        if (existing.isPresent()) {
+            return existing;
+        }
         return ensureVisualLayout(project).layouts().activeLayout().connectorById(connectorId);
     }
     public Optional<DiagramSize> preferredNodeSize(DiagramProject project, DiagramElementId elementId) {
@@ -121,7 +130,8 @@ public final class VisualLayoutService {
     public DiagramProject moveNodeTo(DiagramProject project, DiagramElementId elementId, double x, double y) {
         ensureFinite(x, "x");
         ensureFinite(y, "y");
-        DiagramProject prepared = ensureVisualLayout(project);
+        DiagramProject prepared = project.layouts().activeLayout().nodeFor(elementId).isPresent()
+                ? project : ensureVisualLayout(project);
         DiagramLayout updated = prepared.layouts().activeLayout().moveNode(elementId, x, y);
         return prepared.withLayouts(prepared.layouts().withLayout(updated));
     }
@@ -132,6 +142,15 @@ public final class VisualLayoutService {
         NodeLayout current = prepared.layouts().activeLayout().nodeFor(elementId)
                 .orElseThrow(() -> new IllegalArgumentException("No existe layout para el nodo: " + elementId));
         return moveNodeTo(prepared, elementId, current.x() + deltaX, current.y() + deltaY);
+    }
+    public DiagramProject moveNodesBy(DiagramProject project, Collection<DiagramElementId> elementIds, double deltaX, double deltaY) {
+        ensureFinite(deltaX, "deltaX"); ensureFinite(deltaY, "deltaY");
+        Set<DiagramElementId> selectedIds = elementIds == null ? Set.of() : Set.copyOf(elementIds);
+        boolean allPresent = selectedIds.stream()
+                .allMatch(id -> project.layouts().activeLayout().nodeFor(id).isPresent());
+        DiagramProject prepared = allPresent ? project : ensureVisualLayout(project);
+        DiagramLayout moved = prepared.layouts().activeLayout().moveNodesBy(selectedIds, deltaX, deltaY);
+        return prepared.withLayouts(prepared.layouts().withLayout(moved));
     }
     public DiagramProject reorderNodes(DiagramProject project, Collection<DiagramElementId> elementIds, VisualLayerOrderCommand command) {
         Objects.requireNonNull(command, "command");
@@ -150,7 +169,8 @@ public final class VisualLayoutService {
     public DiagramProject resizeNodeTo(DiagramProject project, DiagramElementId elementId, double width, double height) {
         ensureFinite(width, "width");
         ensureFinite(height, "height");
-        DiagramProject prepared = ensureVisualLayout(project);
+        DiagramProject prepared = project.layouts().activeLayout().nodeFor(elementId).isPresent()
+                ? project : ensureVisualLayout(project);
         NodeLayout current = prepared.layouts().activeLayout().nodeFor(elementId)
                 .orElseThrow(() -> new IllegalArgumentException("No existe layout para el nodo: " + elementId));
         DiagramLayout updated = prepared.layouts().activeLayout().withNode(current.resizedTo(width, height));
@@ -228,34 +248,46 @@ public final class VisualLayoutService {
     private DiagramLayout reconcile(DiagramLayout activeLayout, VisualLayoutSpecification specification) {
         List<NodeLayout> nodes = new ArrayList<>();
         Map<DiagramElementId, DiagramPoint> generatedPositions = layoutGenerator.positionsFor(specification.nodes());
+        int nodeIndex = 0;
         for (VisualNodeReference reference : specification.nodes()) { checkInterrupted();
+            VisualLayoutProgress.report("Preparando nodo " + (nodeIndex + 1) + " de "
+                    + specification.nodes().size() + "…", 0.72 + 0.10 * nodeIndex / Math.max(1.0, specification.nodes().size()));
             NodeLayout layout = activeLayout.nodeFor(reference.layoutId())
                     .map(existing -> withMinimumPreferredSize(existing, reference))
                     .orElseGet(() -> generatedNode(reference, generatedPositions));
             nodes.add(layout);
+            nodeIndex++;
         }
         List<ConnectorLayout> connectors = new ArrayList<>();
-        UmlClassRoutingContext routingContext = umlClassRoutingService.prepare(nodes, specification.connectors());
+        Map<DiagramElementId, ConnectorLayout> graphRoutes = graphConnectorRoutingPolicy.routes(specification.connectors(), nodes);
+        boolean needsUmlRouting = specification.connectors().stream()
+                .filter(reference -> activeLayout.connectorById(reference.layoutId()).isEmpty())
+                .anyMatch(reference -> !GraphConnectorRoutingPolicy.supports(reference));
+        UmlClassRoutingContext routingContext = needsUmlRouting
+                ? umlClassRoutingService.prepare(nodes, specification.connectors()) : null;
+        int connectorIndex = 0;
         for (VisualConnectorReference reference : specification.connectors()) { checkInterrupted();
+            VisualLayoutProgress.report("Preparando relación " + (connectorIndex + 1) + " de "
+                    + specification.connectors().size() + "…", 0.84 + 0.15 * connectorIndex / Math.max(1.0, specification.connectors().size()));
             ConnectorLayout layout = activeLayout.connectorById(reference.layoutId())
-                    .map(existing -> withCurrentEndpoints(existing, reference))
-                    .orElseGet(() -> generatedConnector(reference, routingContext));
+                    .map(existing -> VisualLayoutBatchGenerator.withCurrentEndpoints(existing, reference))
+                    .orElseGet(() -> graphRoutes.containsKey(reference.layoutId())
+                            ? graphRoutes.get(reference.layoutId())
+                            : generatedConnector(reference, Objects.requireNonNull(routingContext)));
             connectors.add(layout);
+            connectorIndex++;
         }
         return new DiagramLayout(activeLayout.notation(),
-                visualCommentLayoutPreserver.appendFrom(activeLayout, preserveNodeOrder(activeLayout, nodes)),
+                visualCommentLayoutPreserver.appendFrom(activeLayout, VisualLayoutBatchGenerator.preserveNodeOrder(activeLayout, nodes)),
                 connectors);
     }
-    private List<NodeLayout> preserveNodeOrder(DiagramLayout activeLayout, List<NodeLayout> reconciledNodes) {
-        Map<DiagramElementId, NodeLayout> byId = new LinkedHashMap<>();
-        reconciledNodes.forEach(node -> byId.put(node.elementId(), node));
-        List<NodeLayout> ordered = new ArrayList<>();
-        for (NodeLayout existing : activeLayout.nodes()) {
-            NodeLayout replacement = byId.remove(existing.elementId());
-            if (replacement != null) { ordered.add(replacement); }
-        }
-        ordered.addAll(byId.values());
-        return ordered;
+
+    private boolean graphLayoutAlreadyComplete(DiagramProject project) {
+        return completenessPolicy.graphLayoutAlreadyComplete(project);
+    }
+
+    private boolean otherSpecializedLayoutAlreadyComplete(DiagramProject project) {
+        return completenessPolicy.otherSpecializedLayoutAlreadyComplete(project);
     }
     private DiagramLayout reconcilePreservingExisting(DiagramLayout activeLayout, VisualLayoutSpecification specification) {
         DiagramLayout reconciled = activeLayout;
@@ -276,17 +308,11 @@ public final class VisualLayoutService {
         for (VisualConnectorReference reference : specification.connectors()) { checkInterrupted();
             Optional<ConnectorLayout> existing = reconciled.connectorById(reference.layoutId());
             ConnectorLayout layout = existing.isPresent()
-                    ? withCurrentEndpoints(existing.get(), reference)
+                    ? VisualLayoutBatchGenerator.withCurrentEndpoints(existing.get(), reference)
                     : generatedConnector(reference, Objects.requireNonNull(routingContext));
             reconciled = reconciled.withConnector(layout);
         }
         return reconciled;
-    }
-    private List<NodeLayout> generatedNodes(List<VisualNodeReference> references) {
-        Map<DiagramElementId, DiagramPoint> generatedPositions = layoutGenerator.positionsFor(references);
-        return references.stream()
-                .map(reference -> generatedNode(reference, generatedPositions))
-                .toList();
     }
     private NodeLayout generatedNode(VisualNodeReference reference) {
         return generatedNode(reference, layoutGenerator.positionsFor(List.of(reference)));
@@ -317,21 +343,6 @@ public final class VisualLayoutService {
         String layoutId = reference.layoutId().value();
         return layoutId.startsWith("wireframe-screen:") || layoutId.startsWith("wireframe-component:");
     }
-    private List<ConnectorLayout> generatedConnectors(
-            List<VisualConnectorReference> references,
-            List<NodeLayout> nodes
-    ) {
-        UmlClassRoutingContext routingContext = umlClassRoutingService.prepare(nodes, references);
-        return (references == null ? List.<VisualConnectorReference>of() : references).stream()
-                .map(reference -> generatedConnector(reference, routingContext))
-                .toList();
-    }
-    private ConnectorLayout generatedConnector(
-            VisualConnectorReference reference,
-            List<NodeLayout> nodes
-    ) {
-        return generatedConnector(reference, umlClassRoutingService.prepare(nodes, List.of(reference)));
-    }
     private ConnectorLayout generatedConnector(
             VisualConnectorReference reference,
             UmlClassRoutingContext routingContext
@@ -353,23 +364,6 @@ public final class VisualLayoutService {
                 MarkerOrientation.AUTO,
                 MarkerOrientation.AUTO,
                 true);
-    }
-    private ConnectorLayout withCurrentEndpoints(ConnectorLayout existing, VisualConnectorReference reference) {
-        return new ConnectorLayout(
-                existing.connectorId(),
-                reference.sourceLayoutId(),
-                reference.targetLayoutId(),
-                existing.sourceAnchor(),
-                existing.targetAnchor(),
-                existing.pathKind(),
-                existing.bendPoints(),
-                existing.sourceMarker(),
-                existing.targetMarker(),
-                existing.sourceMarkerOrientation(),
-                existing.targetMarkerOrientation(),
-                existing.labelOffsetX(),
-                existing.labelOffsetY(),
-                existing.visible());
     }
     private static void checkInterrupted() { VisualLayoutCancellation.check(); }
     private static List<BendPoint> bendPointsWithInsertedPoint(

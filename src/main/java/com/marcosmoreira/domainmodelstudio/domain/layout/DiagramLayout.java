@@ -130,6 +130,17 @@ public final class DiagramLayout {
         return withNode(current.movedTo(x, y));
     }
 
+    /** Mueve varios nodos en una sola reconstrucción inmutable del layout. */
+    public DiagramLayout moveNodesBy(Set<DiagramElementId> elementIds, double deltaX, double deltaY) {
+        Set<DiagramElementId> selected = normalizeIds(elementIds);
+        if (selected.isEmpty() || (Math.abs(deltaX) < 0.000001 && Math.abs(deltaY) < 0.000001)) return this;
+        List<NodeLayout> moved = nodesByElementId.values().stream()
+                .map(node -> selected.contains(node.elementId())
+                        ? node.movedTo(node.x() + deltaX, node.y() + deltaY) : node)
+                .toList();
+        return new DiagramLayout(notation, moved, connectors());
+    }
+
     public DiagramLayout bringNodesToFront(Set<DiagramElementId> elementIds) {
         Set<DiagramElementId> selected = normalizeIds(elementIds);
         if (selected.isEmpty()) {
