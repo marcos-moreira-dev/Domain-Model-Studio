@@ -121,6 +121,8 @@ public final class DefaultVisualLayoutGenerator {
             new UseCaseGridPlacementSupport();
     private static final DeploymentGridPlacementSupport DEPLOYMENT_GRID_PLACEMENT =
             new DeploymentGridPlacementSupport();
+    private static final BusinessProcessGridPlacementSupport BUSINESS_PROCESS_GRID_PLACEMENT =
+            new BusinessProcessGridPlacementSupport();
 
     /**
      * Calcula posiciones iniciales en conjunto cuando el layout necesita respirar entre nodos.
@@ -141,6 +143,7 @@ public final class DefaultVisualLayoutGenerator {
         ArrayList<VisualNodeReference> moduleMapNodes = new ArrayList<>();
         ArrayList<VisualNodeReference> useCaseNodes = new ArrayList<>();
         ArrayList<VisualNodeReference> deploymentNodes = new ArrayList<>();
+        ArrayList<VisualNodeReference> businessProcessNodes = new ArrayList<>();
         for (VisualNodeReference node : nodes) {
             if (isUmlClassReference(node)) {
                 umlNodes.add(node);
@@ -154,6 +157,8 @@ public final class DefaultVisualLayoutGenerator {
                 useCaseNodes.add(node);
             } else if (node.layoutId().value().startsWith("architecture-node:") && !c4ArchitectureOrder(node)) {
                 deploymentNodes.add(node);
+            } else if (node.layoutId().value().startsWith("behavior-node:") && businessProcessOrder(node)) {
+                businessProcessNodes.add(node);
             } else {
                 positions.put(node.layoutId(), positionFor(node));
             }
@@ -164,6 +169,10 @@ public final class DefaultVisualLayoutGenerator {
         positions.putAll(umlClassPositionsFor(umlNodes));
         positions.putAll(USE_CASE_GRID_PLACEMENT.positionsFor(useCaseNodes));
         positions.putAll(DEPLOYMENT_GRID_PLACEMENT.positionsFor(deploymentNodes));
+        positions.putAll(BUSINESS_PROCESS_GRID_PLACEMENT.positionsFor(businessProcessNodes));
+        for (VisualNodeReference node : businessProcessNodes) {
+            positions.putIfAbsent(node.layoutId(), positionFor(node));
+        }
         return positions;
     }
 

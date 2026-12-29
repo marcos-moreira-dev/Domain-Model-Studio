@@ -61,7 +61,7 @@ public final class CanvasAppearancePanel {
         status.setWrapText(true);
         status.getStyleClass().addAll("side-dock-hint", "canvas-appearance-hint");
 
-        Label hint = new Label("Cambia color y grosor visual por selección o por categoría: si hay elementos seleccionados, solo cambia los seleccionados de esa fila; si no hay selección, cambia todos los elementos de la categoría.");
+        Label hint = new Label("Cambia color y grosor visual por selección o por categoría: si hay elementos seleccionados, solo cambia los seleccionados de esa fila; si no hay selección, cambia todos los elementos de la categoría. Si la selección es de otra categoría, la fila aplica a toda su categoría.");
         hint.setWrapText(true);
         hint.getStyleClass().addAll("side-dock-hint", "canvas-appearance-hint");
 
@@ -107,6 +107,7 @@ public final class CanvasAppearancePanel {
             status.setText("No hay categorías visuales editables para este diagrama o aún no hay elementos cargados.");
             return;
         }
+        status.setText("Edita colores por categoría visual del diagrama.");
         int row = 0;
         for (CategoryRow category : categories) {
             addCategoryRow(categoryGrid, row++, category, currentCategoryColor(adapter, stylePort, category),
@@ -217,7 +218,7 @@ public final class CanvasAppearancePanel {
             }
         }
         refreshAction.run();
-        status.setText("Color aplicado a " + scopePolicy.statusScopeName(adapter.selection(), category.label())
+        status.setText("Color aplicado a " + appliedScopeName(adapter, category, ids)
                 + " (" + ids.size() + " elemento(s)).");
     }
 
@@ -236,7 +237,7 @@ public final class CanvasAppearancePanel {
             )));
         }
         refreshAction.run();
-        status.setText("Grosor aplicado a " + scopePolicy.statusScopeName(adapter.selection(), category.label())
+        status.setText("Grosor aplicado a " + appliedScopeName(adapter, category, ids)
                 + " (" + ids.size() + " elemento(s)).");
     }
 
@@ -268,6 +269,16 @@ public final class CanvasAppearancePanel {
             return targets;
         }
         return category.connector() ? connectorIdsOfKind(adapter, category.kind()) : nodeIdsOfKind(adapter, category.kind());
+    }
+
+    private String appliedScopeName(InteractiveCanvasAdapter adapter, CategoryRow category, List<String> ids) {
+        List<String> all = category.connector()
+                ? connectorIdsOfKind(adapter, category.kind())
+                : nodeIdsOfKind(adapter, category.kind());
+        boolean wholeCategory = !scopePolicy.usesSelectionScope(adapter.selection()) || ids.size() >= all.size();
+        return wholeCategory
+                ? scopePolicy.statusScopeName(InteractiveCanvasSelection.empty(), category.label())
+                : scopePolicy.statusScopeName(adapter.selection(), category.label());
     }
 
     private String emptyScopeMessage(InteractiveCanvasAdapter adapter, CategoryRow category) {

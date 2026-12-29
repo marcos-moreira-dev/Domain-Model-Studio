@@ -28,6 +28,11 @@ public final class VisualTextFitPolicy {
         return fit(base, title, detail, Insets.card(), 210.0, 420.0, 88.0, 220.0);
     }
 
+    /** Tarjeta de comportamiento: además del texto lleva símbolo, pista de paso, tipo y espaciados. */
+    public BoxSize fitBehaviorCard(BoxSize base, String title, String detail) {
+        return fit(base, title, detail, Insets.behaviorCard(), 190.0, 360.0, 76.0, 420.0);
+    }
+
     public BoxSize fitDiamond(BoxSize base, String title, String detail) {
         BoxSize fitted = fit(base, title, detail, Insets.diamond(), 132.0, 240.0, 104.0, 190.0);
         double side = Math.max(fitted.width(), fitted.height());
@@ -85,6 +90,10 @@ public final class VisualTextFitPolicy {
 
         static Insets diamond() {
             return new Insets(76.0, 64.0);
+        }
+
+        static Insets behaviorCard() {
+            return new Insets(46.0, 84.0);
         }
     }
 

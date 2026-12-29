@@ -9,10 +9,10 @@ import java.util.Set;
 /**
  * Decide el alcance profesional de los cambios de apariencia del sidebar.
  *
- * <p>Regla UX: si hay selección activa, los cambios afectan únicamente los
- * elementos seleccionados que pertenezcan a la fila/categoría editada. Si no hay
- * selección, la fila actúa como estilo por categoría y afecta a todos los
- * elementos de esa categoría.</p>
+ * <p>Regla UX: si hay selección activa de la misma fila, los cambios afectan únicamente
+ * esos elementos seleccionados. Si no hay selección, o la selección es de otra
+ * fila/categoría, la fila actúa como estilo por categoría y afecta a todos los
+ * elementos de esa categoría (nunca queda bloqueada sin aplicar nada).</p>
  */
 public final class CanvasAppearanceScopePolicy {
 
@@ -29,7 +29,8 @@ public final class CanvasAppearanceScopePolicy {
         Set<String> selected = connectorCategory
                 ? activeSelection.selectedConnectorIds()
                 : activeSelection.selectedNodeIds();
-        return intersectionPreservingCategoryOrder(categoryIds, selected);
+        List<String> intersection = intersectionPreservingCategoryOrder(categoryIds, selected);
+        return intersection.isEmpty() ? categoryIds : intersection;
     }
 
     public boolean usesSelectionScope(InteractiveCanvasSelection selection) {

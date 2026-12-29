@@ -51,23 +51,26 @@ public final class BusinessProcessAutoLayoutPolicy {
         for (int index = 0; index < lanes.size(); index++) {
             BehaviorNode lane = lanes.get(index);
             int steps = Math.max(1, laneStepCounts.getOrDefault(index, 0));
-            references.add(reference(document.diagramKind(), lane, base + index * ORDER_BUCKET, steps));
+            references.add(reference(document.diagramKind(), lane, base + index * ORDER_BUCKET, steps, false));
         }
         for (BehaviorNode node : document.nodes()) {
             if (node.kind() == BehaviorNodeKind.LANE) continue;
             int laneIndex = laneIndexFor(node, laneIndexes, lanes.isEmpty());
             int sequence = sequenceIndexes.getOrDefault(node.id(), Math.max(0, node.orderIndex()));
-            references.add(reference(document.diagramKind(), node, base + laneIndex * ORDER_BUCKET + NODE_OFFSET + sequence, 1));
+            references.add(reference(document.diagramKind(), node,
+                    base + laneIndex * ORDER_BUCKET + NODE_OFFSET + sequence, 1, lanes.isEmpty()));
         }
         return references;
     }
 
     private static VisualNodeReference reference(BehaviorDiagramKind diagramKind, BehaviorNode node,
-                                                 int orderIndex, int relatedSteps) {
+                                                 int orderIndex, int relatedSteps, boolean fitBehaviorChrome) {
         DiagramSize base = sizeFor(diagramKind, node.kind(), relatedSteps);
         VisualTextFitPolicy.BoxSize fitted = node.kind() == BehaviorNodeKind.DECISION
                 ? TEXT_FIT.fitDiamond(new VisualTextFitPolicy.BoxSize(base.width(), base.height()), node.displayName(), node.description())
-                : TEXT_FIT.fitCard(new VisualTextFitPolicy.BoxSize(base.width(), base.height()), node.displayName(), node.description());
+                : fitBehaviorChrome
+                        ? TEXT_FIT.fitBehaviorCard(new VisualTextFitPolicy.BoxSize(base.width(), base.height()), node.displayName(), node.description())
+                        : TEXT_FIT.fitCard(new VisualTextFitPolicy.BoxSize(base.width(), base.height()), node.displayName(), node.description());
         return new VisualNodeReference(VisualElementLayoutIds.behaviorNode(node.id()),
                 fitted.width(), fitted.height(), orderIndex);
     }

@@ -1,7 +1,6 @@
 package com.marcosmoreira.domainmodelstudio.presentation.interactivecanvas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
@@ -48,7 +47,7 @@ class CanvasAppearanceScopePolicyTest {
     }
 
     @Test
-    void selectedElementFromAnotherCategoryDoesNotAccidentallyRestyleTheWholeCategory() {
+    void selectionFromAnotherCategoryFallsBackToTheWholeEditedCategory() {
         InteractiveCanvasSelection selection = new InteractiveCanvasSelection(
                 Set.of("uml-use-case-actor:cajero"), Set.of(), null);
 
@@ -57,7 +56,8 @@ class CanvasAppearanceScopePolicyTest {
                 selection,
                 false);
 
-        assertTrue(targets.isEmpty());
+        assertEquals(List.of("uml-use-case:confirmar-venta", "uml-use-case:consultar-inventario"), targets,
+                "Editar una fila con la selección en otra categoría debe aplicar a toda la fila, no quedarse bloqueado.");
     }
 
     @Test
