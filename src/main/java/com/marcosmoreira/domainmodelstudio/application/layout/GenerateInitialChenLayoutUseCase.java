@@ -127,24 +127,63 @@ public final class GenerateInitialChenLayoutUseCase {
         double entityCenterY = centerY(entityLayout);
         double step = (Math.PI * 2.0) / attributes.size();
         double initialAngle = -Math.PI / 2.0;
+        double maxAttributeWidth = attributes.stream()
+                .mapToDouble(attribute -> labelSizePolicy.chenAttributeSize(attribute).width())
+                .max().orElse(ChenLayoutDefaults.ATTRIBUTE_WIDTH);
+        double maxAttributeHeight = attributes.stream()
+                .mapToDouble(attribute -> labelSizePolicy.chenAttributeSize(attribute).height())
+                .max().orElse(ChenLayoutDefaults.ATTRIBUTE_HEIGHT);
+        double sinHalfStep = Math.sin(Math.PI / attributes.size());
+        double radiusX = Math.max(ChenLayoutDefaults.ATTRIBUTE_RADIUS_X,
+                (maxAttributeWidth + 28.0) / (2.0 * sinHalfStep));
+        double radiusY = Math.max(ChenLayoutDefaults.ATTRIBUTE_RADIUS_Y,
+                (maxAttributeHeight + 14.0) / (2.0 * sinHalfStep));
 
         for (int index = 0; index < attributes.size(); index++) {
             AttributeElement attribute = attributes.get(index);
             double angle = initialAngle + index * step;
             DiagramSize attributeSize = labelSizePolicy.chenAttributeSize(attribute);
-            double x = entityCenterX + Math.cos(angle) * ChenLayoutDefaults.ATTRIBUTE_RADIUS_X
+            double x = entityCenterX + Math.cos(angle) * radiusX
                     - attributeSize.width() / 2.0;
-            double y = entityCenterY + Math.sin(angle) * ChenLayoutDefaults.ATTRIBUTE_RADIUS_Y
+            double y = entityCenterY + Math.sin(angle) * radiusY
                     - attributeSize.height() / 2.0;
-            layouts.add(new NodeLayout(
+            NodeLayout candidate = new NodeLayout(
                     attribute.id(),
                     DiagramPoint.of(x, y),
                     attributeSize,
                     true,
                     false
-            ));
+            );
+            layouts.add(pushOutUntilClear(layouts, candidate, entityCenterX, entityCenterY));
         }
         return layouts;
+    }
+
+    private NodeLayout pushOutUntilClear(List<NodeLayout> placed, NodeLayout candidate,
+                                        double centerX, double centerY) {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            boolean clear = true;
+            for (NodeLayout other : placed) {
+                if (overlaps(candidate, other)) {
+                    clear = false;
+                    break;
+                }
+            }
+            if (clear) {
+                return candidate;
+            }
+            double dx = candidate.x() + candidate.width() / 2.0 - centerX;
+            double dy = candidate.y() + candidate.height() / 2.0 - centerY;
+            double length = Math.max(1.0, Math.hypot(dx, dy));
+            candidate = candidate.movedTo(candidate.x() + dx / length * 12.0,
+                    candidate.y() + dy / length * 12.0);
+        }
+        return candidate;
+    }
+
+    private boolean overlaps(NodeLayout a, NodeLayout b) {
+        return a.x() < b.x() + b.width() && b.x() < a.x() + a.width()
+                && a.y() < b.y() + b.height() && b.y() < a.y() + a.height();
     }
 
     private List<ConnectorLayout> attributeConnectors(EntityElement entity) {

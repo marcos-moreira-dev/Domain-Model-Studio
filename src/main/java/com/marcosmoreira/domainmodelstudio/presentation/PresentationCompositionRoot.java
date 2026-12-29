@@ -4,6 +4,7 @@ import com.marcosmoreira.domainmodelstudio.application.ApplicationServices;
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.presentation.canvas.DiagramCanvasViewModel;
 import com.marcosmoreira.domainmodelstudio.presentation.canvas.DiagramCanvasViewModel.WelcomeActions;
+import com.marcosmoreira.domainmodelstudio.presentation.diagramcanvas.ActiveSurfaceZoomReporter;
 import com.marcosmoreira.domainmodelstudio.presentation.inspector.InspectorViewModel;
 import com.marcosmoreira.domainmodelstudio.presentation.datadictionary.DataDictionaryViewModel;
 import com.marcosmoreira.domainmodelstudio.presentation.modulemap.ModuleMapViewModel;
@@ -66,7 +67,10 @@ public final class PresentationCompositionRoot {
                     shellState.updateStatus("Diagrama actualizado.");
                 }
         );
-        statusBarViewModel.zoomProperty().bind(canvasViewModel.zoomTextProperty());
+        canvasViewModel.zoomTextProperty().addListener((observable, previous, current) ->
+                statusBarViewModel.setZoom(current));
+        ActiveSurfaceZoomReporter.subscribe(zoomFactor ->
+                statusBarViewModel.setZoom((int) Math.round(zoomFactor * 100.0) + "%"));
         selectionModel.selectedElementIdsProperty().addListener((observable, previous, current) -> {
             if (canvasViewModel.currentProject() == null) {
                 return;

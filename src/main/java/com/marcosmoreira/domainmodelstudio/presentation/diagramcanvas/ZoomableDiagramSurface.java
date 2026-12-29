@@ -379,6 +379,7 @@ public final class ZoomableDiagramSurface implements DiagramSurfaceCommandPort {
     private void notifyZoomFactorChanged(double zoomFactor) {
         zoomFactorChangedListener.accept(zoomFactor);
         viewportObservation.notifyChanged();
+        ActiveSurfaceZoomReporter.report(zoomFactor);
     }
 
     private void markViewportAdjustedByUser() {

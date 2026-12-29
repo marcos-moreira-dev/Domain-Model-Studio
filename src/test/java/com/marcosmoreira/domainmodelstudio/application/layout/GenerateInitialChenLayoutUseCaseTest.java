@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.application.layout;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId;
@@ -11,7 +12,9 @@ import com.marcosmoreira.domainmodelstudio.domain.er.EntityElement;
 import com.marcosmoreira.domainmodelstudio.domain.er.RelationshipElement;
 import com.marcosmoreira.domainmodelstudio.domain.layout.ConnectorPathKind;
 import com.marcosmoreira.domainmodelstudio.domain.layout.DiagramLayout;
+import com.marcosmoreira.domainmodelstudio.domain.layout.NodeLayout;
 import com.marcosmoreira.domainmodelstudio.domain.notation.NotationType;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -67,6 +70,37 @@ class GenerateInitialChenLayoutUseCaseTest {
                 > ChenLayoutDefaults.ATTRIBUTE_WIDTH);
         assertTrue(layout.nodeFor(DiagramElementId.of("producto_linea_compra")).orElseThrow().width()
                 > ChenLayoutDefaults.RELATIONSHIP_WIDTH);
+    }
+
+    @Test
+    void attributeRingExpandsSoWideAttributesDoNotOverlap() {
+        List<AttributeElement> attributes = new ArrayList<>();
+        for (int index = 0; index < 12; index++) {
+            attributes.add(AttributeElement.normal("attr_" + index, "atributo_" + index + " con un nombre bastante largo"));
+        }
+        DiagramModel model = new DiagramModel(
+                List.of(EntityElement.strong("orden", "Orden de laboratorio", attributes)),
+                List.of());
+
+        DiagramLayout layout = new GenerateInitialChenLayoutUseCase()
+                .generate(DiagramProject.blank("test", "Test").withModel(model))
+                .layouts()
+                .layoutFor(NotationType.CHEN)
+                .orElseThrow();
+        List<NodeLayout> attributeLayouts = layout.nodes().stream()
+                .filter(node -> node.elementId().value().startsWith("attr_"))
+                .toList();
+
+        for (int first = 0; first < attributeLayouts.size(); first++) {
+            for (int second = first + 1; second < attributeLayouts.size(); second++) {
+                NodeLayout a = attributeLayouts.get(first);
+                NodeLayout b = attributeLayouts.get(second);
+                boolean overlap = a.x() < b.x() + b.width() && b.x() < a.x() + a.width()
+                        && a.y() < b.y() + b.height() && b.y() < a.y() + a.height();
+                assertFalse(overlap, "Los atributos " + a.elementId().value() + " y " + b.elementId().value()
+                        + " no deben solaparse en el anillo del modelo conceptual");
+            }
+        }
     }
 
 }
