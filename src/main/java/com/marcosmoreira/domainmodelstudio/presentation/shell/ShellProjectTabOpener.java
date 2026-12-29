@@ -75,7 +75,7 @@ final class ShellProjectTabOpener implements ProjectTabOpener {
             return;
         }
         ProjectSession session = sessionCoordinator.createMarkdownProjectSession(project, dirty, sourceMarkdownFile);
-        shellState.addProjectTab(session.tabId, project.metadata().title(), dirty);
+        shellState.addProjectTab(session.tabId, project.metadata().title(), dirty, project.metadata().diagramTypeId());
         sessionActivator.accept(session, statusLabel);
     }
 }

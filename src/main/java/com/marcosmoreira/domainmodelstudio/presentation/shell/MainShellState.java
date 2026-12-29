@@ -73,14 +73,21 @@ public final class MainShellState {
     }
 
     public void addProjectTab(String tabId, String title, boolean tabDirty) {
-        editorTabs.add(new EditorTabViewState(tabId, displayTabTitle(title, tabDirty), true, false, tabDirty));
+        addProjectTab(tabId, title, tabDirty, null);
+    }
+
+    public void addProjectTab(String tabId, String title, boolean tabDirty,
+                              com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId diagramTypeId) {
+        editorTabs.add(new EditorTabViewState(tabId, displayTabTitle(title, tabDirty), true, false, tabDirty,
+                diagramTypeId));
     }
 
     public void updateProjectTab(String tabId, String title, boolean tabDirty) {
         for (int index = 0; index < editorTabs.size(); index++) {
             EditorTabViewState tab = editorTabs.get(index);
             if (tab.id().equals(tabId)) {
-                editorTabs.set(index, new EditorTabViewState(tabId, displayTabTitle(title, tabDirty), true, false, tabDirty));
+                editorTabs.set(index, new EditorTabViewState(tabId, displayTabTitle(title, tabDirty), true, false, tabDirty,
+                        tab.diagramTypeId()));
                 return;
             }
         }

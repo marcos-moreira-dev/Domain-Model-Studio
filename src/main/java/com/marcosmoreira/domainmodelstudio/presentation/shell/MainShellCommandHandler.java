@@ -357,7 +357,7 @@ public final class MainShellCommandHandler {
     }
     private void openProjectInNewTab(DiagramProject project, String statusLabel, boolean dirty, Path projectFile) {
         ProjectSession session = projectSessionCoordinator.createProjectSession(project, dirty, projectFile);
-        shellState.addProjectTab(session.tabId, project.metadata().title(), dirty);
+        shellState.addProjectTab(session.tabId, project.metadata().title(), dirty, project.metadata().diagramTypeId());
         activateProjectSession(session, statusLabel);
     }
 
@@ -369,7 +369,7 @@ public final class MainShellCommandHandler {
     ) {
         ProjectSession session = projectSessionCoordinator.createSourceProjectSession(
                 project, dirty, null, sourceRepositorySession);
-        shellState.addProjectTab(session.tabId, project.metadata().title(), dirty);
+        shellState.addProjectTab(session.tabId, project.metadata().title(), dirty, project.metadata().diagramTypeId());
         activateProjectSession(session, statusLabel);
     }
     private void activateProjectSession(ProjectSession session, String statusLabel) {

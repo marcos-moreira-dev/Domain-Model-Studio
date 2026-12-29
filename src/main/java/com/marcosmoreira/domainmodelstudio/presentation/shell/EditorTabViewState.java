@@ -6,8 +6,13 @@ public record EditorTabViewState(
         String title,
         boolean closeable,
         boolean home,
-        boolean dirty
+        boolean dirty,
+        com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId diagramTypeId
 ) {
+    public EditorTabViewState(String id, String title, boolean closeable, boolean home, boolean dirty) {
+        this(id, title, closeable, home, dirty, null);
+    }
+
     public EditorTabViewState {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("El ID de pestaña no puede estar vacío");
