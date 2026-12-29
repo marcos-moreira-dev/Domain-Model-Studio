@@ -261,6 +261,12 @@ public final class ZoomableDiagramSurface implements DiagramSurfaceCommandPort {
         ensureWorkspaceContains(bounds);
         viewportAdjustedByUser = false;
         viewportController.fitToBounds(bounds, mode);
+        Platform.runLater(() -> {
+            if (!viewportAdjustedByUser) {
+                applyLayoutPass();
+                viewportController.centerOn(bounds);
+            }
+        });
     }
 
     @Override
@@ -332,7 +338,10 @@ public final class ZoomableDiagramSurface implements DiagramSurfaceCommandPort {
             }
             applyLayoutPass();
             Bounds renderedBounds = renderedContentBounds();
-            Bounds targetBounds = usableBounds(renderedBounds) ? renderedBounds : fallbackBounds;
+            // La capa virtualizada puede contener solo los tiles visibles; sus bounds
+            // quedan desplazados por el scroll y no sirven para calcular el encuadre.
+            // El fallback semántico describe el contenido completo del documento.
+            Bounds targetBounds = usableBounds(fallbackBounds) ? fallbackBounds : renderedBounds;
             boolean ready = viewportController.hasUsableViewport(MIN_READY_VIEWPORT_WIDTH, MIN_READY_VIEWPORT_HEIGHT)
                     && usableBounds(targetBounds);
 
