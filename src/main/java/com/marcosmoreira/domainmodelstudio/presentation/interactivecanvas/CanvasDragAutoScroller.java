@@ -36,11 +36,15 @@ final class CanvasDragAutoScroller {
         Parent root = surface.root();
         if (!(root instanceof ScrollPane scrollPane)) return;
         CanvasDragAutoScroller scroller = new CanvasDragAutoScroller(surface, scrollPane);
-        root.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
+        // Solo el gesto que nace dentro del contenido activa el autoscroll. Si se escucha
+        // sobre toda la ScrollPane, arrastrar la barra horizontal (borde inferior) activa el
+        // eje vertical y la barra vertical (borde derecho) activa el eje horizontal.
+        javafx.scene.Node gestureTarget = surface.workspaceRoot();
+        gestureTarget.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
             if (!event.isPrimaryButtonDown()) return;
             scroller.update(event.getSceneX(), event.getSceneY());
         });
-        root.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
+        gestureTarget.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
             if (event.getButton() == MouseButton.PRIMARY) scroller.stop();
         });
     }
