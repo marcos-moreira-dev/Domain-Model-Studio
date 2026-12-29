@@ -69,6 +69,41 @@ public final class EditorTabCollections {
         return List.copyOf(result);
     }
 
+    /** Nombre visible del tipo para la barra de colecciones; coincide con el catálogo. */
+    public static String displayName(DiagramTypeId type) {
+        Objects.requireNonNull(type, "type");
+        return switch (type.value()) {
+            case "conceptual-model" -> "Modelo conceptual";
+            case "data-dictionary" -> "Diccionario de datos";
+            case "bpmn-basic" -> "BPMN básico";
+            case "operational-flow" -> "Flujo operativo";
+            case "c4-context" -> "C4 Contexto";
+            case "c4-containers" -> "C4 Contenedores";
+            case "technical-deployment" -> "Despliegue técnico";
+            case "uml-use-case" -> "UML Casos de uso";
+            case "uml-class" -> "UML Clases";
+            case "uml-activity" -> "UML Actividad";
+            case "uml-sequence" -> "UML Secuencia";
+            case "uml-state" -> "UML Estados";
+            case "admin-module-map" -> "Mapa de módulos";
+            case "roles-permissions-map" -> "Roles y permisos";
+            case "screen-flow" -> "Flujo de pantallas";
+            case "admin-wireframes" -> "Wireframes administrativos";
+            case "free-graph" -> "Grafo libre";
+            case "logical-business-intake" -> "Levantamiento lógico";
+            case "logical-business-graph" -> "Grafo lógico del negocio";
+            default -> readableFallback(type);
+        };
+    }
+
+    private static String readableFallback(DiagramTypeId type) {
+        String value = type.value().replace('-', ' ').replace('_', ' ').strip();
+        if (value.isEmpty()) {
+            return type.value();
+        }
+        return Character.toUpperCase(value.charAt(0)) + value.substring(1);
+    }
+
     private static final class MutableCollection {
         private final String key;
         private final String title;

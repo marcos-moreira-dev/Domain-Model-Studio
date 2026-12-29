@@ -43,4 +43,12 @@ class EditorTabCollectionsTest {
         assertFalse(groups.get(3).multiple());
         assertFalse(groups.get(4).multiple());
     }
+
+    @Test
+    void displayNamesMatchTheCatalog() {
+        assertEquals("UML Actividad", EditorTabCollections.displayName(DiagramTypeId.UML_ACTIVITY));
+        assertEquals("BPMN básico", EditorTabCollections.displayName(DiagramTypeId.BPMN_BASIC));
+        assertEquals("Grafo lógico del negocio",
+                EditorTabCollections.displayName(DiagramTypeId.LOGICAL_BUSINESS_GRAPH));
+    }
 }

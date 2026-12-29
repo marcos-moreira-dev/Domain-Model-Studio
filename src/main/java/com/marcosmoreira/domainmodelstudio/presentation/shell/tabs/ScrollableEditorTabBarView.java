@@ -1,6 +1,5 @@
 package com.marcosmoreira.domainmodelstudio.presentation.shell.tabs;
 
-import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.shell.EditorTabViewState;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,7 +61,7 @@ public final class ScrollableEditorTabBarView {
         collectionStrip.getChildren().clear();
         instanceStrip.getChildren().clear();
         String activeId = activeTabId.get();
-        currentCollections = EditorTabCollections.group(tabs, ScrollableEditorTabBarView::readableName);
+        currentCollections = EditorTabCollections.group(tabs, EditorTabCollections::displayName);
         EditorTabCollections.TabCollection activeCollection = null;
         for (EditorTabCollections.TabCollection collection : currentCollections) {
             if (collection.tabs().stream().anyMatch(tab -> tab.id().equals(activeId))) {
@@ -144,14 +143,6 @@ public final class ScrollableEditorTabBarView {
         }
         double target = instances.size() <= 1 ? 0.0 : Math.min(1.0, activeIndex / (double) (instances.size() - 1));
         Platform.runLater(() -> instanceBar.setHvalue(target));
-    }
-
-    private static String readableName(DiagramTypeId type) {
-        String value = type.value().replace('-', ' ').replace('_', ' ').strip();
-        if (value.isEmpty()) {
-            return type.value();
-        }
-        return Character.toUpperCase(value.charAt(0)) + value.substring(1);
     }
 
     private void build() {
