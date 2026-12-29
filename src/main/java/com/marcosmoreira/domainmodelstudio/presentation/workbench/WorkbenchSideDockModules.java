@@ -1,5 +1,6 @@
 package com.marcosmoreira.domainmodelstudio.presentation.workbench;
 
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockContext;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModule;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModuleId;
@@ -20,6 +21,7 @@ final class WorkbenchSideDockModules {
     static void registerVisualModules(
             SideDockModuleRegistry registry,
             DiagramWorkbenchDescriptor descriptor,
+            DiagramTypeId diagramTypeId,
             Optional<Parent> structurePanel,
             Optional<Parent> propertiesPanel,
             List<SideDockModule> additionalModules
@@ -35,7 +37,7 @@ final class WorkbenchSideDockModules {
                 panel
         )));
         additionalModules.forEach(registry::register);
-        registerOperationalHelpIfUseful(registry, descriptor.workspaceKind(), descriptor.title(),
+        registerOperationalHelpIfUseful(registry, descriptor.workspaceKind(), diagramTypeId, descriptor.title(),
                 descriptor.subtitle(), additionalModules);
     }
 
@@ -68,14 +70,15 @@ final class WorkbenchSideDockModules {
                 panel
         )));
         additionalModules.forEach(registry::register);
-        registerOperationalHelpIfUseful(registry, descriptor.workspaceKind(), descriptor.headerState().title(),
-                descriptor.headerState().subtitle(), additionalModules);
+        registerOperationalHelpIfUseful(registry, descriptor.workspaceKind(), context.diagramTypeId(),
+                descriptor.headerState().title(), descriptor.headerState().subtitle(), additionalModules);
     }
 
 
     private static void registerOperationalHelpIfUseful(
             SideDockModuleRegistry registry,
             WorkspaceKind workspaceKind,
+            DiagramTypeId diagramTypeId,
             String title,
             String subtitle,
             List<SideDockModule> additionalModules
@@ -83,7 +86,7 @@ final class WorkbenchSideDockModules {
         if (workspaceKind == WorkspaceKind.CONCEPTUAL_CANVAS || containsHelp(additionalModules)) {
             return;
         }
-        registry.register(StandardSideDockModules.operationalHelp(workspaceKind, title, subtitle));
+        registry.register(StandardSideDockModules.operationalHelp(workspaceKind, diagramTypeId, title, subtitle));
     }
 
     private static boolean containsHelp(List<SideDockModule> modules) {

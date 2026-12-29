@@ -503,6 +503,10 @@ public final class FreeGraphViewModel extends FreeGraphViewModelCore {
         statusConsumer.accept("Grafo libre autoorganizado.");
     }
 
+    public DiagramProject currentProject() {
+        return currentProject;
+    }
+
     public boolean applyReorganizedProject(DiagramProject expectedProject, DiagramProject reorganizedProject) {
         if (currentProject != expectedProject || reorganizedProject == null) {
             return false;

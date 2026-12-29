@@ -1,5 +1,6 @@
 package com.marcosmoreira.domainmodelstudio.presentation.workbench;
 
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModule;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,11 @@ public interface DiagramWorkbenchContributor {
 
     default void onActivated() {
         // Hook intencionalmente vacío para migraciones graduales.
+    }
+
+    /** Tipo de diagrama activo en este workbench; null mientras no haya proyecto. */
+    default DiagramTypeId diagramTypeId() {
+        return null;
     }
 
     default void onDeactivated() {

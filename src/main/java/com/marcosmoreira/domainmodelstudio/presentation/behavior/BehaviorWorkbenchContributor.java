@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.behavior;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchContributor;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchDescriptor;
@@ -21,9 +22,11 @@ final class BehaviorWorkbenchContributor implements DiagramWorkbenchContributor 
     private final BehaviorStructurePanel structurePanel;
     private final BehaviorPropertiesPanel propertiesPanel;
     private final DiagramWorkbenchDescriptor descriptor;
+    private final BehaviorDiagramViewModel viewModel;
 
     BehaviorWorkbenchContributor(BehaviorDiagramViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new BehaviorDiagramCenter(viewModel);
         this.structurePanel = new BehaviorStructurePanel(viewModel, diagramCenter::refreshCanvasOnly);
         this.propertiesPanel = new BehaviorPropertiesPanel(viewModel, diagramCenter::refreshCanvasOnly);
@@ -38,6 +41,11 @@ final class BehaviorWorkbenchContributor implements DiagramWorkbenchContributor 
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

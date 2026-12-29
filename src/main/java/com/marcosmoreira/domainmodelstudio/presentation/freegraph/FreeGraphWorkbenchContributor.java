@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.freegraph;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModule;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.StandardSideDockModules;
@@ -21,9 +22,11 @@ final class FreeGraphWorkbenchContributor implements DiagramWorkbenchContributor
     private final FreeGraphStructurePanel structurePanel;
     private final FreeGraphPropertiesPanel propertiesPanel;
     private final DiagramWorkbenchDescriptor descriptor;
+    private final FreeGraphViewModel viewModel;
 
     FreeGraphWorkbenchContributor(FreeGraphViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new FreeGraphDiagramCenter(viewModel);
         this.structurePanel = new FreeGraphStructurePanel(viewModel, diagramCenter::refreshCanvasOnly);
         this.propertiesPanel = new FreeGraphPropertiesPanel(viewModel, diagramCenter::refreshCanvasOnly);
@@ -38,6 +41,11 @@ final class FreeGraphWorkbenchContributor implements DiagramWorkbenchContributor
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.marcosmoreira.domainmodelstudio.presentation.sidedock;
 
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
@@ -14,7 +15,12 @@ final class OperationalHelpContent {
     }
 
     static Parent create(WorkspaceKind kind, String title, String subtitle) {
-        OperationalHelpProfile profile = OperationalHelpCatalog.profile(kind, title, subtitle);
+        return create(kind, null, title, subtitle);
+    }
+
+    static Parent create(WorkspaceKind kind, DiagramTypeId diagramTypeId, String title, String subtitle) {
+        OperationalHelpProfile profile = OperationalHelpCatalog.withToolbarHelp(
+                OperationalHelpCatalog.profile(kind, title, subtitle), diagramTypeId);
         VBox root = new VBox(10);
         root.getProperties().put("logicalBusinessScope", LOGICAL_BUSINESS_DOCUMENT_SCOPE);
         root.getStyleClass().add("module-operational-help");

@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.modulemap;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchContributor;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchDescriptor;
@@ -21,9 +22,11 @@ final class ModuleMapWorkbenchContributor implements DiagramWorkbenchContributor
     private final ModuleMapStructurePanel structurePanel;
     private final ModuleMapPropertiesPanel propertiesPanel;
     private final DiagramWorkbenchDescriptor descriptor;
+    private final ModuleMapViewModel viewModel;
 
     ModuleMapWorkbenchContributor(ModuleMapViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new ModuleMapDiagramCenter(viewModel);
         this.structurePanel = new ModuleMapStructurePanel(viewModel, diagramCenter::refreshCanvasOnly);
         this.propertiesPanel = new ModuleMapPropertiesPanel(viewModel, diagramCenter::refreshCanvasOnly);
@@ -38,6 +41,11 @@ final class ModuleMapWorkbenchContributor implements DiagramWorkbenchContributor
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

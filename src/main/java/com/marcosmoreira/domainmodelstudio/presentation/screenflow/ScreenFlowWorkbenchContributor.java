@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.screenflow;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchContributor;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchDescriptor;
@@ -21,9 +22,11 @@ final class ScreenFlowWorkbenchContributor implements DiagramWorkbenchContributo
     private final ScreenFlowStructurePanel structurePanel;
     private final ScreenFlowPropertiesPanel propertiesPanel;
     private final DiagramWorkbenchDescriptor descriptor;
+    private final ScreenFlowViewModel viewModel;
 
     ScreenFlowWorkbenchContributor(ScreenFlowViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new ScreenFlowDiagramCenter(viewModel);
         this.structurePanel = new ScreenFlowStructurePanel(viewModel, diagramCenter::refreshCanvasOnly);
         this.propertiesPanel = new ScreenFlowPropertiesPanel(viewModel, diagramCenter::refreshCanvasOnly);
@@ -38,6 +41,11 @@ final class ScreenFlowWorkbenchContributor implements DiagramWorkbenchContributo
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

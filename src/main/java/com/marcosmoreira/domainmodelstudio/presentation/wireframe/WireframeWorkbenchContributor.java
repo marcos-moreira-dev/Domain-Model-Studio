@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.wireframe;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchContributor;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchDescriptor;
@@ -21,9 +22,11 @@ final class WireframeWorkbenchContributor implements DiagramWorkbenchContributor
     private final WireframeStructurePanel structurePanel;
     private final WireframePropertiesPanel propertiesPanel;
     private final DiagramWorkbenchDescriptor descriptor;
+    private final WireframeViewModel viewModel;
 
     WireframeWorkbenchContributor(WireframeViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new WireframeDiagramCenter(viewModel);
         this.structurePanel = new WireframeStructurePanel(viewModel, diagramCenter::refreshCanvasOnly);
         this.propertiesPanel = new WireframePropertiesPanel(viewModel, diagramCenter::refreshCanvasOnly);
@@ -38,6 +41,11 @@ final class WireframeWorkbenchContributor implements DiagramWorkbenchContributor
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

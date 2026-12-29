@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.umlclass;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.application.export.UmlClassVisualExportSnapshot;
 import com.marcosmoreira.domainmodelstudio.presentation.workbench.DiagramWorkbenchContributor;
@@ -22,9 +23,11 @@ final class UmlClassWorkbenchContributor implements DiagramWorkbenchContributor 
     private final UmlClassStructurePanel structurePanel;
     private final UmlClassPropertiesPanel propertiesPanel;
     private final DiagramWorkbenchDescriptor descriptor;
+    private final UmlClassDiagramViewModel viewModel;
 
     UmlClassWorkbenchContributor(UmlClassDiagramViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new UmlClassDiagramCenter(viewModel);
         this.structurePanel = new UmlClassStructurePanel(viewModel, diagramCenter::requestCanvasRefresh);
         this.propertiesPanel = new UmlClassPropertiesPanel(viewModel, diagramCenter::requestCanvasRefresh);
@@ -39,6 +42,11 @@ final class UmlClassWorkbenchContributor implements DiagramWorkbenchContributor 
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

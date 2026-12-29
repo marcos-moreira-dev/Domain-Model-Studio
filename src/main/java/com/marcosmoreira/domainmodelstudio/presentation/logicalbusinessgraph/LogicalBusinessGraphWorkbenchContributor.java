@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.logicalbusinessgraph;
 
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayerOrderCommand;
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualNodeSizeCommand;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModule;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModuleId;
@@ -29,9 +30,11 @@ final class LogicalBusinessGraphWorkbenchContributor implements DiagramWorkbench
     private final LogicalBusinessGraphPropertiesPanel propertiesPanel;
     private final LogicalBusinessGraphLegendPanel legendPanel = new LogicalBusinessGraphLegendPanel();
     private final DiagramWorkbenchDescriptor descriptor;
+    private final LogicalBusinessGraphViewModel viewModel;
 
     LogicalBusinessGraphWorkbenchContributor(LogicalBusinessGraphViewModel viewModel) {
         Objects.requireNonNull(viewModel, "viewModel");
+        this.viewModel = viewModel;
         this.diagramCenter = new LogicalBusinessGraphDiagramCenter(viewModel);
         this.structurePanel = new LogicalBusinessGraphStructurePanel(viewModel, diagramCenter::refreshCanvasOnly);
         this.propertiesPanel = new LogicalBusinessGraphPropertiesPanel(viewModel, diagramCenter::refreshCanvasOnly);
@@ -46,6 +49,11 @@ final class LogicalBusinessGraphWorkbenchContributor implements DiagramWorkbench
     @Override
     public DiagramWorkbenchDescriptor descriptor() {
         return descriptor;
+    }
+
+    @Override
+    public DiagramTypeId diagramTypeId() {
+        return viewModel.currentProject() == null ? null : viewModel.currentProject().metadata().diagramTypeId();
     }
 
     @Override

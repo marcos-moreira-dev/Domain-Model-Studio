@@ -1,5 +1,6 @@
 package com.marcosmoreira.domainmodelstudio.presentation.workbench;
 
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockContext;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.SideDockModuleRegistry;
 import com.marcosmoreira.domainmodelstudio.presentation.sidedock.WorkbenchSideDock;
@@ -29,8 +30,9 @@ public final class DiagramWorkbenchView {
     private final WorkspaceHeaderView headerView;
     private final DiagramWorkbenchSlots slots;
     private final WorkbenchSideDock sideDock = new WorkbenchSideDock();
-    private final SideDockModuleRegistry sideDockRegistry = new SideDockModuleRegistry();
-    private final SideDockContext sideDockContext;
+    private SideDockModuleRegistry sideDockRegistry = new SideDockModuleRegistry();
+    private SideDockContext sideDockContext;
+    private DiagramTypeId sideDockDiagramType;
 
     public DiagramWorkbenchView(DiagramWorkbenchContributor contributor) {
         this.contributor = Objects.requireNonNull(contributor, "contributor");
@@ -88,6 +90,7 @@ public final class DiagramWorkbenchView {
         WorkbenchSideDockModules.registerVisualModules(
                 sideDockRegistry,
                 descriptor,
+                sideDockDiagramType,
                 structurePanel,
                 propertiesPanel,
                 contributor.additionalSideDockModules()
@@ -106,6 +109,13 @@ public final class DiagramWorkbenchView {
     }
 
     private void refreshSideDockForActiveContext() {
+        DiagramTypeId diagramTypeId = contributor.diagramTypeId();
+        if (!Objects.equals(diagramTypeId, sideDockDiagramType)) {
+            sideDockDiagramType = diagramTypeId;
+            sideDockContext = SideDockContext.forDiagram(diagramTypeId, descriptor.workspaceKind(), descriptor.title());
+            sideDockRegistry = new SideDockModuleRegistry();
+            registerSideDockModules();
+        }
         sideDock.refresh(sideDockContext, sideDockRegistry.modulesFor(sideDockContext));
     }
 

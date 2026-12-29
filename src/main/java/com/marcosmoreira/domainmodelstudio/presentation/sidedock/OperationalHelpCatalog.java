@@ -1,6 +1,8 @@
 package com.marcosmoreira.domainmodelstudio.presentation.sidedock;
 
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -26,6 +28,20 @@ final class OperationalHelpCatalog {
             case LOGICAL_BUSINESS_GRAPH_DIAGRAM -> logicalBusinessGraph(title, subtitle);
             default -> generic(title, subtitle);
         };
+    }
+
+    /** Añade la barra de herramientas real del tipo activo; vacío si no hay tipo identificado. */
+    static OperationalHelpProfile withToolbarHelp(OperationalHelpProfile profile, DiagramTypeId diagramTypeId) {
+        if (diagramTypeId == null) {
+            return profile;
+        }
+        List<String> toolbar = new ToolbarActionHelpFormatter().describeToolbar(diagramTypeId);
+        if (toolbar.isEmpty()) {
+            return profile;
+        }
+        List<OperationalHelpSection> sections = new ArrayList<>(profile.sections());
+        sections.add(new OperationalHelpSection("Barra de herramientas", toolbar));
+        return new OperationalHelpProfile(profile.title(), profile.subtitle(), sections);
     }
 
     private static OperationalHelpProfile dataDictionary(String title, String subtitle) {

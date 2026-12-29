@@ -1,5 +1,6 @@
 package com.marcosmoreira.domainmodelstudio.presentation.sidedock;
 
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
 import java.util.Objects;
 import javafx.scene.Parent;
@@ -19,11 +20,16 @@ public final class StandardSideDockModules {
     }
 
     public static SideDockModule operationalHelp(WorkspaceKind kind, String title, String subtitle) {
+        return operationalHelp(kind, null, title, subtitle);
+    }
+
+    public static SideDockModule operationalHelp(
+            WorkspaceKind kind, DiagramTypeId diagramTypeId, String title, String subtitle) {
         Objects.requireNonNull(kind, "kind");
         return StaticSideDockModule.of(
                 SideDockModuleId.HELP,
                 "Ayuda",
-                OperationalHelpContent.create(kind, title, subtitle)
+                OperationalHelpContent.create(kind, diagramTypeId, title, subtitle)
         );
     }
 }
