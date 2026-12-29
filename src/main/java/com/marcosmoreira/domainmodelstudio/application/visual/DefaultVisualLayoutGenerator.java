@@ -117,6 +117,8 @@ public final class DefaultVisualLayoutGenerator {
             new UmlClassModuleLayoutPlanner();
     private static final ModuleMapGridPlacementSupport MODULE_MAP_GRID_PLACEMENT =
             new ModuleMapGridPlacementSupport();
+    private static final UseCaseGridPlacementSupport USE_CASE_GRID_PLACEMENT =
+            new UseCaseGridPlacementSupport();
 
     /**
      * Calcula posiciones iniciales en conjunto cuando el layout necesita respirar entre nodos.
@@ -135,6 +137,7 @@ public final class DefaultVisualLayoutGenerator {
         ArrayList<VisualNodeReference> freeGraphNodes = new ArrayList<>();
         ArrayList<VisualNodeReference> logicalGraphNodes = new ArrayList<>();
         ArrayList<VisualNodeReference> moduleMapNodes = new ArrayList<>();
+        ArrayList<VisualNodeReference> useCaseNodes = new ArrayList<>();
         for (VisualNodeReference node : nodes) {
             if (isUmlClassReference(node)) {
                 umlNodes.add(node);
@@ -144,6 +147,8 @@ public final class DefaultVisualLayoutGenerator {
                 logicalGraphNodes.add(node);
             } else if (node.layoutId().value().startsWith("module:")) {
                 moduleMapNodes.add(node);
+            } else if (node.layoutId().value().startsWith("behavior-node:") && useCaseOrder(node)) {
+                useCaseNodes.add(node);
             } else {
                 positions.put(node.layoutId(), positionFor(node));
             }
@@ -152,6 +157,7 @@ public final class DefaultVisualLayoutGenerator {
         positions.putAll(logicalBusinessGraphPositionsFor(logicalGraphNodes));
         positions.putAll(MODULE_MAP_GRID_PLACEMENT.positionsFor(moduleMapNodes));
         positions.putAll(umlClassPositionsFor(umlNodes));
+        positions.putAll(USE_CASE_GRID_PLACEMENT.positionsFor(useCaseNodes));
         return positions;
     }
 
