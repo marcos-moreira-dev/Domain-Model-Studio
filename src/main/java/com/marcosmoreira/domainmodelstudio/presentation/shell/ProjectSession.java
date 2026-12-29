@@ -20,6 +20,7 @@ final class ProjectSession {
     final PlaceholderWorkspaceViewModel placeholder;
     boolean dirty;
     Path projectFile;
+    Path sourceMarkdownFile;
     private SourceRepositorySession sourceRepositorySession;
     private final ProjectEditHistory editHistory = new ProjectEditHistory();
 
@@ -122,4 +123,3 @@ final class ProjectSession {
         return title() + " — " + type + (dirty ? " *" : "");
     }
 }
-

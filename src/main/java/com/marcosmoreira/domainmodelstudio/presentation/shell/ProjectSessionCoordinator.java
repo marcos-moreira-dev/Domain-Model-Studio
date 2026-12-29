@@ -68,6 +68,12 @@ final class ProjectSessionCoordinator {
         return session;
     }
 
+    ProjectSession createMarkdownProjectSession(DiagramProject project, boolean dirty, Path sourceMarkdownFile) {
+        ProjectSession session = createProjectSession(project, dirty, null);
+        session.sourceMarkdownFile = sourceMarkdownFile;
+        return session;
+    }
+
     ProjectSession createSourceProjectSession(
             DiagramProject project,
             boolean dirty,

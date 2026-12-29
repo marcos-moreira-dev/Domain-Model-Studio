@@ -274,7 +274,7 @@ public final class ImportCommandHandler {
     public boolean importMarkdownFile(Path markdownFile) {
         try {
             ImportMarkdownModelResult result = context.applicationServices().importServices().importMarkdownModelUseCase().importFile(markdownFile);
-            return openImportedProject(result, "Markdown importado");
+            return openImportedProject(result, "Markdown importado", markdownFile);
         } catch (IOException exception) {
             context.shellState().updateStatus("No se pudo leer el Markdown: " + exception.getMessage());
             return false;
@@ -304,8 +304,16 @@ public final class ImportCommandHandler {
     }
 
     private boolean openImportedProject(ImportMarkdownModelResult result, String sourceLabel) {
+        return openImportedProject(result, sourceLabel, null);
+    }
+
+    private boolean openImportedProject(
+            ImportMarkdownModelResult result,
+            String sourceLabel,
+            Path sourceMarkdownFile
+    ) {
         DiagramProject project = visualPreparationUseCase.prepare(result.project());
-        projectTabOpener.openProjectInNewTab(project, sourceLabel, true);
+        projectTabOpener.openMarkdownProjectInNewTab(project, sourceLabel, true, sourceMarkdownFile);
         String suffix = result.validationResult().warnings().isEmpty()
                 ? ""
                 : " Con " + result.validationResult().warnings().size() + " advertencias.";

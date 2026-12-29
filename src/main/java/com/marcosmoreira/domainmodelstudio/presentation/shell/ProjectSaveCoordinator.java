@@ -103,6 +103,7 @@ final class ProjectSaveCoordinator {
                 session.project = project;
                 session.projectFile = normalizedTarget;
             }
+            syncSourceMarkdown(project, session);
             markSaved.run();
             recentProjectsChanged.accept(recentProjectStore.record(normalizedTarget));
             shellState.updateStatus("Proyecto .dms guardado: " + normalizedTarget.toAbsolutePath());
@@ -118,5 +119,17 @@ final class ProjectSaveCoordinator {
         return name.toLowerCase(Locale.ROOT).endsWith(".dms")
                 ? targetFile
                 : targetFile.resolveSibling(name + ".dms");
+    }
+
+    private void syncSourceMarkdown(DiagramProject project, ProjectSession session) {
+        if (session == null || session.sourceMarkdownFile == null) {
+            return;
+        }
+        try {
+            applicationServices.exportServices().exportMarkdownUseCase().export(project, session.sourceMarkdownFile);
+        } catch (IOException | IllegalArgumentException | IllegalStateException exception) {
+            shellState.updateStatus("Proyecto .dms guardado, pero no se pudo sincronizar el Markdown de origen: "
+                    + exception.getMessage());
+        }
     }
 }

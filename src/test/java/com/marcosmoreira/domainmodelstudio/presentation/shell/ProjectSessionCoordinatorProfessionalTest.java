@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 /** Pruebas unitarias del ciclo de vida de sesiones multiproyecto del shell. */
@@ -49,6 +50,16 @@ class ProjectSessionCoordinatorProfessionalTest {
         assertTrue(coordinator.sessions().isEmpty());
         assertTrue(coordinator.activeProjectTabId() == null);
         assertTrue(!coordinator.hasActiveProjectTab());
+    }
+
+    @Test
+    void createMarkdownProjectSessionTracksSourceFileForWriteBack() {
+        ProjectSessionCoordinator coordinator = new ProjectSessionCoordinator();
+        Path source = Path.of("docs", "optica.md");
+
+        ProjectSession session = coordinator.createMarkdownProjectSession(project("p1", "Proyecto 1"), true, source);
+
+        assertEquals(source, session.sourceMarkdownFile);
     }
 
     private DiagramProject project(String id, String title) {

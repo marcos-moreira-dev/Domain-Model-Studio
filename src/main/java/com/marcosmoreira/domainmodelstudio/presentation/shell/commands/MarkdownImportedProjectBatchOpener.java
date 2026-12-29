@@ -8,6 +8,7 @@ import com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramProject;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutService;
 import com.marcosmoreira.domainmodelstudio.application.visual.VisualLayoutProgress;
 import com.marcosmoreira.domainmodelstudio.presentation.shell.MainShellState;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -70,7 +71,7 @@ final class MarkdownImportedProjectBatchOpener {
                             updateProgress(currentIndex + Math.max(0.0, update.progress()), total);
                         }, () -> visualLayoutService.ensureVisualLayout(
                                 visualPreparationUseCase.prepare(importResult.project())));
-                        prepared.add(new PreparedImportedProject(project, item.displayName()));
+                        prepared.add(new PreparedImportedProject(project, item.displayName(), item.sourceFile()));
                     }
                     updateProgress(index + 1, total);
                 }
@@ -124,9 +125,9 @@ final class MarkdownImportedProjectBatchOpener {
     }
 
     private boolean openOne(PreparedImportedProject item) {
-        projectTabOpener.openProjectInNewTab(item.project(), item.displayName(), true);
+        projectTabOpener.openMarkdownProjectInNewTab(item.project(), item.displayName(), true, item.sourceFile());
         return true;
     }
 
-    private record PreparedImportedProject(DiagramProject project, String displayName) { }
+    private record PreparedImportedProject(DiagramProject project, String displayName, Path sourceFile) { }
 }

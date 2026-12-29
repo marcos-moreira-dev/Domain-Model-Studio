@@ -165,7 +165,7 @@ public final class MainShellCommandHandler {
                 this.inspectorViewModel,
                 this.activeOutputResolver);
         this.importCommandHandler = new ImportCommandHandler(commandContext, new ShellProjectTabOpener(
-                this::openProjectInNewTab, this::openSourceProjectInNewTab));
+                this::openProjectInNewTab, this::openSourceProjectInNewTab, this.projectSessionCoordinator, this.shellState, this::activateProjectSession));
         this.diagramCommandHandler = new DiagramCommandHandler(commandContext, this::markCurrentSessionDirty);
         this.exportCommandHandler = new ExportCommandHandler(commandContext);
         this.viewCommandHandler = new ViewCommandHandler(commandContext);
