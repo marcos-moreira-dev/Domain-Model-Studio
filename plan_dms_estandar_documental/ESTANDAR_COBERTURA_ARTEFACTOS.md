@@ -5,6 +5,14 @@
 
 ## 1. Qué se decidió
 
+**Regla de alineación (principio de empresa):** todo tipo de proyecto tiene una ficha
+canónica (categoría, cardinalidad, unidad de cobertura, perfil de entrega). El código
+(catálogo, validaciones, layout, pestañas), la ayuda operativa del tipo activo, la guía
+académica y el manual de usuario deben hablar siempre de la misma lógica. Ningún cambio
+de lógica se cierra si no queda alineado en los cuatro: código + ayuda operativa + guía
+académica + manual de usuario. El estándar de cobertura (Perfil de entrega) también se
+documenta en el manual de usuario.
+
 El estándar no se mide por "cuántos ejemplos tiene la guía", sino por **cuántos artefactos
 del proyecto cliente se esperan** y si están todos. La guía académica explica cada tipo una
 vez; los ejemplos oficiales (plantilla + mínimo + gordito) son material de referencia, no
