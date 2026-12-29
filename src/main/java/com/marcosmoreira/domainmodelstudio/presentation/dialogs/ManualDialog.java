@@ -301,7 +301,18 @@ public final class ManualDialog {
         subtitle.getStyleClass().add("manual-subtitle");
         subtitle.setWrapText(true);
 
-        VBox header = new VBox(3, eyebrow, title, subtitle);
+        javafx.scene.image.ImageView logo = new javafx.scene.image.ImageView();
+        try (java.io.InputStream stream =
+                     ManualDialog.class.getResourceAsStream("/branding/domain-model-studio-icon.png")) {
+            if (stream != null) {
+                logo.setImage(new javafx.scene.image.Image(stream));
+            }
+        } catch (java.io.IOException ignored) {
+            // Si no hay logo, la cabecera conserva solo el texto.
+        }
+        logo.setFitWidth(30);
+        logo.setPreserveRatio(true);
+        VBox header = new VBox(3, logo, eyebrow, title, subtitle);
         header.getStyleClass().add("manual-header");
         header.setPadding(new Insets(14, 18, 14, 18));
         return header;
