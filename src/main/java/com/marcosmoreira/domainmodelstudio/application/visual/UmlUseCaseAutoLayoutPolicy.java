@@ -21,6 +21,7 @@ public final class UmlUseCaseAutoLayoutPolicy {
     static final int ORDER_BUCKET = 10_000;
 
     private final DependencyDrivenOrderingPolicy orderingPolicy = new DependencyDrivenOrderingPolicy();
+    private final VisualTextFitPolicy textFitPolicy = new VisualTextFitPolicy();
 
     public boolean supports(BehaviorDiagramDocument document) {
         return document != null && document.diagramKind() == BehaviorDiagramKind.UML_USE_CASE;
@@ -38,9 +39,22 @@ public final class UmlUseCaseAutoLayoutPolicy {
         List<VisualNodeReference> references = new ArrayList<>();
         append(references, leftActors, LEFT_ACTOR_BASE, 105.0, 112.0);
         append(references, boundaries, SYSTEM_BOUNDARY_BASE, 760.0, 560.0);
-        append(references, useCases, USE_CASE_BASE, 205.0, 86.0);
+        appendUseCases(references, useCases);
         append(references, rightActors, RIGHT_ACTOR_BASE, 105.0, 112.0);
         return references;
+    }
+
+    private void appendUseCases(List<VisualNodeReference> references, List<BehaviorNode> useCases) {
+        int index = 0;
+        for (BehaviorNode node : useCases) {
+            VisualTextFitPolicy.BoxSize fitted = textFitPolicy.fitCard(
+                    new VisualTextFitPolicy.BoxSize(205.0, 86.0), node.displayName(), node.description());
+            // Un óvalo inscribe un rectángulo más angosto: escala el ajuste de tarjeta por ~sqrt(2).
+            double width = Math.max(210.0, fitted.width() * 1.45);
+            double height = Math.max(90.0, fitted.height() * 1.45);
+            references.add(new VisualNodeReference(
+                    VisualElementLayoutIds.behaviorNode(node.id()), width, height, USE_CASE_BASE + index++));
+        }
     }
 
     private List<BehaviorNode> orderedUseCases(BehaviorDiagramDocument document) {
