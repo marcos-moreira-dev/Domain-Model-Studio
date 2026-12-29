@@ -67,7 +67,7 @@ public final class GenerateInitialChenLayoutUseCase {
         for (RelationshipElement relationship : model.relationships()) {
             int pairIndex = relationshipPairCounters.merge(pairKey(relationship), 1, Integer::sum) - 1;
             NodeLayout relationshipLayout = relationshipLayout(relationship, entityLayouts, pairIndex);
-            nodes.add(relationshipLayout);
+            nodes.add(moveToFreeSpot(relationshipLayout, nodes));
         }
 
         DiagramObstacleMap obstacleMap = DiagramObstacleMap.fromNodes(nodes);
@@ -218,7 +218,7 @@ public final class GenerateInitialChenLayoutUseCase {
     ) {
         AnchorSide sourceAnchor = LayoutAnchorResolver.sideFacing(sourceNode, targetNode);
         AnchorSide targetAnchor = LayoutAnchorResolver.sideFacing(targetNode, sourceNode);
-        List<BendPoint> bendPoints = routingEngine.route(sourceNode, targetNode, sourceAnchor, targetAnchor, obstacleMap, profile);
+        List<BendPoint> bendPoints = List.of();
         return new ConnectorLayout(
                 connectorId,
                 sourceId,
@@ -233,6 +233,41 @@ public final class GenerateInitialChenLayoutUseCase {
                 MarkerOrientation.AUTO,
                 true
         );
+    }
+
+    private NodeLayout moveToFreeSpot(NodeLayout layout, List<NodeLayout> occupied) {
+        if (!overlapsAny(layout, occupied)) {
+            return layout;
+        }
+        for (int ring = 1; ring <= 30; ring++) {
+            for (int direction = 0; direction < 8; direction++) {
+                double angle = direction * Math.PI / 4.0;
+                NodeLayout candidate = layout.movedTo(
+                        layout.x() + Math.cos(angle) * ring * 36.0,
+                        layout.y() + Math.sin(angle) * ring * 36.0);
+                if (!overlapsAny(candidate, occupied)) {
+                    return candidate;
+                }
+            }
+        }
+        return layout;
+    }
+
+    private boolean overlapsAny(NodeLayout candidate, List<NodeLayout> occupied) {
+        double margin = 16.0;
+        for (NodeLayout node : occupied) {
+            if (node.elementId().equals(candidate.elementId())) {
+                continue;
+            }
+            boolean overlap = candidate.x() < node.x() + node.width() + margin
+                    && node.x() < candidate.x() + candidate.width() + margin
+                    && candidate.y() < node.y() + node.height() + margin
+                    && node.y() < candidate.y() + candidate.height() + margin;
+            if (overlap) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Map<DiagramElementId, NodeLayout> indexNodes(List<NodeLayout> nodes) {

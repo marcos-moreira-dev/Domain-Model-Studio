@@ -44,8 +44,8 @@ public record AutoLayoutProfile(
                 ChenLayoutDefaults.ENTITY_COLUMN_GAP,
                 ChenLayoutDefaults.ENTITY_ROW_GAP,
                 adaptiveColumns(elementCount, ChenLayoutDefaults.ENTITIES_PER_ROW, 5),
-                48.0,
-                54.0
+                22.0,
+                26.0
         );
     }
 

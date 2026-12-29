@@ -19,8 +19,8 @@ public final class ChenLayoutDefaults {
 
     public static final double START_X = 160.0;
     public static final double START_Y = 160.0;
-    public static final double ENTITY_COLUMN_GAP = 520.0;
-    public static final double ENTITY_ROW_GAP = 380.0;
+    public static final double ENTITY_COLUMN_GAP = 760.0;
+    public static final double ENTITY_ROW_GAP = 560.0;
     public static final int ENTITIES_PER_ROW = 3;
 
     public static final double ATTRIBUTE_RADIUS_X = 185.0;
