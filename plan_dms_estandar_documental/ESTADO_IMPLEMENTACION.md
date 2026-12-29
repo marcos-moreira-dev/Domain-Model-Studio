@@ -25,8 +25,10 @@ Actualizado 2026-12-29 (última ronda). Todos los commits están en `main` (últ
   flujo de pantallas (módulo), clases (módulo), wireframes (módulo, con N pantallas).
 - **Corrección Wireframe**: 1 documento por módulo con N pantallas dentro (no 1 por
   pantalla). El mínimo de pantallas sale del flujo de pantallas del mismo módulo.
-- Pendiente G1–G6: perfil de entrega, inventario de unidades, panel de cobertura,
-  validación/avisos, derivación ampliada y cobertura interna de wireframes.
+- Pendiente G1–G8: **Perfil documental del producto (interno, sin bloqueos)**, inventario
+  de unidades (propuesto desde Levantamiento lógico y editable a mano), panel de cobertura
+  informativo, avisos no bloqueantes, derivación ampliada, cobertura de pantallas de
+  wireframe y versionado por artefacto + manifiesto de producto.
 
 ## Verificación
 

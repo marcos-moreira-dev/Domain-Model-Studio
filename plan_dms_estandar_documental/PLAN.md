@@ -63,9 +63,12 @@ Convertir Domain Model Studio en un **estándar documental**: el Markdown es la 
 
 > **2026-12-29 — Formalización del estándar de cobertura:** detalle en
 > `ESTANDAR_COBERTURA_ARTEFACTOS.md`. La cardinalidad (SINGLE/MULTIPLE) ya agrupa pestañas,
-> pero **hoy no exige ni cuenta artefactos faltantes**. Se define el *Perfil de entrega*
-> (producto→cliente) con unidad/mínimo/obligatoriedad por tipo, el inventario de unidades
-> esperadas, el panel de cobertura, la validación y la derivación ampliada (G1–G6).
+> pero **hoy no exige ni cuenta artefactos faltantes**. Se define el *Perfil documental del
+> producto* (interno, sin entrega a cliente y **sin bloqueos**: cobertura sólo informativa)
+> con unidad/mínimo recomendado por tipo, el inventario de unidades esperadas (propuesto
+> desde el Levantamiento lógico y editable a mano), el panel de cobertura, avisos no
+> bloqueantes, la derivación ampliada (G1–G6) y versionado por artefacto + manifiesto de
+> producto (G8).
 > **Corrección Wireframe:** no es "1 por pantalla"; es **1 documento por módulo/aplicación
 > con N pantallas dentro** (coincide con `WireframeDocument.screens()`), validadas contra
 > el flujo de pantallas del módulo.
@@ -90,5 +93,5 @@ Ficha por tipo, 7 secciones: qué es · vocabulario · toolbar · dock derecho �
 
 Implementación en curso (2026-12-29): F0–F8 ejecutados en todo o en su mayoría; traza viva en
 `ESTADO_IMPLEMENTACION.md`. Formalizado el estándar de cobertura por producto/cliente en
-`ESTANDAR_COBERTURA_ARTEFACTOS.md` (trabajo nuevo G1–G6, pendiente de implementar).
+`ESTANDAR_COBERTURA_ARTEFACTOS.md` (trabajo nuevo G1–G8, pendiente de implementar).
 F3 (pulido visual de layout) queda parcial; F9 Óptica sigue diferido.
