@@ -38,6 +38,12 @@ Actualizado 2026-12-29 (última ronda). Todos los commits están en `main` (últ
   `guia-academica-con-figuras.pdf` (244 páginas, 163 figuras), `guia-academica-sin-figuras.pdf`
   y `optica-modelo-conceptual.png` (2912×2133).
 
+## Cierre v1 (estreno)
+
+Formalizado en `PLAN_CIERRE_V1.md` (2026-12-29): congelar los 19 tipos; cierre = núcleo +
+alinear los 19 tipos + retoques (3 solapes conceptual, label zoom) + limpieza quirúrgica.
+G1–G8, derivación ampliada y Python 3.13 quedan fuera del cierre (backlog v2).
+
 ## Pendientes conocidos (por prioridad)
 
 1. **G1–G6 cobertura** (nuevo): perfil de entrega, inventario, panel, validación, derivación
