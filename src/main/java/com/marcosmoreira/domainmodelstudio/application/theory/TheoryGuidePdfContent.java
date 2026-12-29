@@ -2,6 +2,7 @@ package com.marcosmoreira.domainmodelstudio.application.theory;
 
 import java.util.List;
 import java.util.Objects;
+import java.nio.file.Path;
 
 /** Contenido neutral de la guía académica listo para publicarse como PDF de lectura. */
 public record TheoryGuidePdfContent(String title, List<Category> categories) {
@@ -27,10 +28,23 @@ public record TheoryGuidePdfContent(String title, List<Category> categories) {
         }
     }
 
-    public record Block(String title, List<String> lines) {
+    public record Block(String title, List<String> lines, List<Figure> figures) {
         public Block {
             Objects.requireNonNull(title, "title");
             lines = List.copyOf(Objects.requireNonNull(lines, "lines"));
+            figures = List.copyOf(Objects.requireNonNull(figures, "figures"));
+        }
+
+        public Block(String title, List<String> lines) {
+            this(title, lines, List.of());
+        }
+    }
+
+    /** Figura didáctica ya rasterizada a PNG para incrustarla en el PDF. */
+    public record Figure(Path imagePath, String caption) {
+        public Figure {
+            Objects.requireNonNull(imagePath, "imagePath");
+            caption = caption == null ? "" : caption.strip();
         }
     }
 }

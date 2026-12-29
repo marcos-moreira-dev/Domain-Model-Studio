@@ -54,6 +54,7 @@ public final class ManualDialog {
 
         Stage stage = new Stage();
         stage.setTitle("Guía académica — Domain Model Studio");
+        applyWindowIcon(stage);
         stage.setMinWidth(860);
         stage.setMinHeight(580);
 
@@ -96,6 +97,7 @@ public final class ManualDialog {
 
         Button exportPdfButton = new Button("Exportar PDF");
         exportPdfButton.getStyleClass().add("manual-close-button");
+        exportPdfButton.setMinWidth(Region.USE_PREF_SIZE);
         exportPdfButton.setDisable(pdfExporter == null);
         exportPdfButton.setOnAction(event -> ManualPdfExportController.export(stage, pdfExporter));
 
@@ -115,6 +117,17 @@ public final class ManualDialog {
         stage.setScene(scene);
         stage.show();
         stage.toFront();
+    }
+
+    private static void applyWindowIcon(Stage stage) {
+        try (java.io.InputStream stream =
+                     ManualDialog.class.getResourceAsStream("/branding/domain-model-studio-icon.png")) {
+            if (stream != null) {
+                stage.getIcons().add(new javafx.scene.image.Image(stream));
+            }
+        } catch (java.io.IOException ignored) {
+            // Si el icono no está disponible, la ventana conserva el icono por defecto.
+        }
     }
 
     private static TabPane buildNavigationTabs(

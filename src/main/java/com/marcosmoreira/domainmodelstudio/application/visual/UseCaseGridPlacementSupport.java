@@ -47,9 +47,11 @@ final class UseCaseGridPlacementSupport {
         int columns = Math.max(MIN_COLUMNS, (int) Math.ceil(Math.sqrt(count)));
         double maxWidth = useCases.stream().mapToDouble(VisualNodeReference::preferredWidth).max().orElse(205.0);
         double maxHeight = useCases.stream().mapToDouble(VisualNodeReference::preferredHeight).max().orElse(86.0);
+        int rows = Math.max(1, (int) Math.ceil((double) count / columns));
         for (int index = 0; index < count; index++) {
-            int column = index % columns;
-            int row = index / columns;
+            // Se llena por columnas y de arriba hacia abajo: el orden semántico se lee en vertical.
+            int column = index / rows;
+            int row = index % rows;
             positions.put(useCases.get(index).layoutId(), DiagramPoint.of(
                     START_X + column * (maxWidth + COLUMN_GAP),
                     START_Y + row * (maxHeight + ROW_GAP)));

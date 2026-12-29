@@ -150,6 +150,7 @@ final class SimplePdfDocument {
         ensureSpace(amount);
         cursorY -= amount;
     }
+    void pageBreak() { startPage(); }
     boolean image(Path imagePath, double maxWidth, double maxHeight) {
         Objects.requireNonNull(imagePath, "imagePath");
         PdfImageResource resource = loadImage(imagePath);
