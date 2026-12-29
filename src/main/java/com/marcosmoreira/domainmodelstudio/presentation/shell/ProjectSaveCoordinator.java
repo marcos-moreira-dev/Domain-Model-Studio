@@ -126,7 +126,12 @@ final class ProjectSaveCoordinator {
             return;
         }
         try {
-            applicationServices.exportServices().exportMarkdownUseCase().export(project, session.sourceMarkdownFile);
+            if (project.dataDictionary().isPresent()) {
+                applicationServices.exportServices().exportDataDictionaryMarkdownUseCase()
+                        .export(project.dataDictionary().orElseThrow(), session.sourceMarkdownFile);
+            } else {
+                applicationServices.exportServices().exportMarkdownUseCase().export(project, session.sourceMarkdownFile);
+            }
         } catch (IOException | IllegalArgumentException | IllegalStateException exception) {
             shellState.updateStatus("Proyecto .dms guardado, pero no se pudo sincronizar el Markdown de origen: "
                     + exception.getMessage());
