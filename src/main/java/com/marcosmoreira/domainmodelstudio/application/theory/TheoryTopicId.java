@@ -35,4 +35,14 @@ public record TheoryTopicId(String value) {
     public static TheoryTopicId of(String value) {
         return new TheoryTopicId(value);
     }
+
+    public DiagramTheoryClassification.Category category() {
+        return switch (value) {
+            case "uml-casos-uso", "uml-actividad", "uml-secuencia", "uml-estados", "uml-clases",
+                    "bpmn-basico", "c4-contexto-contenedores", "despliegue-tecnico" -> DiagramTheoryClassification.Category.STANDARD;
+            case "modelo-conceptual", "mapa-modulos", "flujo-pantallas", "flujo-operativo",
+                    "wireframes-administrativos" -> DiagramTheoryClassification.Category.DMS_ADAPTATION;
+            default -> DiagramTheoryClassification.Category.DMS_PROPRIETARY;
+        };
+    }
 }

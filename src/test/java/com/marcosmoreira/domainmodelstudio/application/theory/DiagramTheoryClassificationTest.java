@@ -31,4 +31,12 @@ class DiagramTheoryClassificationTest {
         assertEquals(DMS_PROPRIETARY, DiagramTheoryClassification.category(DiagramTypeId.LOGICAL_BUSINESS_GRAPH));
         assertEquals(DMS_PROPRIETARY, DiagramTheoryClassification.category(DiagramTypeId.DATA_DICTIONARY));
     }
+
+    @Test
+    void theoryTopicsExposeTheirCategory() {
+        assertEquals(STANDARD, TheoryTopicId.UML_SEQUENCE.category());
+        assertEquals(STANDARD, TheoryTopicId.BPMN_BASIC.category());
+        assertEquals(DMS_ADAPTATION, TheoryTopicId.CONCEPTUAL_MODEL.category());
+        assertEquals(DMS_PROPRIETARY, TheoryTopicId.LOGICAL_BUSINESS_GRAPH.category());
+    }
 }
