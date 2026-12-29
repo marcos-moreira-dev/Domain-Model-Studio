@@ -1,0 +1,34 @@
+package com.marcosmoreira.domainmodelstudio.application.theory;
+
+import static com.marcosmoreira.domainmodelstudio.application.theory.DiagramTheoryClassification.Category.DMS_ADAPTATION;
+import static com.marcosmoreira.domainmodelstudio.application.theory.DiagramTheoryClassification.Category.DMS_PROPRIETARY;
+import static com.marcosmoreira.domainmodelstudio.application.theory.DiagramTheoryClassification.Category.STANDARD;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
+import org.junit.jupiter.api.Test;
+
+class DiagramTheoryClassificationTest {
+
+    @Test
+    void classifiesStandards() {
+        assertEquals(STANDARD, DiagramTheoryClassification.category(DiagramTypeId.UML_USE_CASE));
+        assertEquals(STANDARD, DiagramTheoryClassification.category(DiagramTypeId.UML_SEQUENCE));
+        assertEquals(STANDARD, DiagramTheoryClassification.category(DiagramTypeId.BPMN_BASIC));
+        assertEquals(STANDARD, DiagramTheoryClassification.category(DiagramTypeId.C4_CONTEXT));
+    }
+
+    @Test
+    void classifiesDmsAdaptations() {
+        assertEquals(DMS_ADAPTATION, DiagramTheoryClassification.category(DiagramTypeId.CONCEPTUAL_MODEL));
+        assertEquals(DMS_ADAPTATION, DiagramTheoryClassification.category(DiagramTypeId.ADMIN_MODULE_MAP));
+        assertEquals(DMS_ADAPTATION, DiagramTheoryClassification.category(DiagramTypeId.OPERATIONAL_FLOW));
+    }
+
+    @Test
+    void classifiesDmsProprietary() {
+        assertEquals(DMS_PROPRIETARY, DiagramTheoryClassification.category(DiagramTypeId.LOGICAL_BUSINESS_INTAKE));
+        assertEquals(DMS_PROPRIETARY, DiagramTheoryClassification.category(DiagramTypeId.LOGICAL_BUSINESS_GRAPH));
+        assertEquals(DMS_PROPRIETARY, DiagramTheoryClassification.category(DiagramTypeId.DATA_DICTIONARY));
+    }
+}
