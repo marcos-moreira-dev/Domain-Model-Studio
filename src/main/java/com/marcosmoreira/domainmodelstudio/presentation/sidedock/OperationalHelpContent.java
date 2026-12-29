@@ -1,9 +1,12 @@
 package com.marcosmoreira.domainmodelstudio.presentation.sidedock;
 
+import com.marcosmoreira.domainmodelstudio.application.theory.DefaultTheoryCatalog;
 import com.marcosmoreira.domainmodelstudio.application.theory.TheoryFigureReference;
+import com.marcosmoreira.domainmodelstudio.application.theory.TheoryTopic;
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
 import com.marcosmoreira.domainmodelstudio.presentation.dialogs.ManualFigureNodeFactory;
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
+import java.util.Optional;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
@@ -12,6 +15,7 @@ import javafx.scene.layout.VBox;
 final class OperationalHelpContent {
 
     private static final String LOGICAL_BUSINESS_DOCUMENT_SCOPE = "LOGICAL_BUSINESS_DOCUMENT";
+    private static final DefaultTheoryCatalog THEORY_CATALOG = new DefaultTheoryCatalog();
 
     private OperationalHelpContent() {
     }
@@ -41,17 +45,30 @@ final class OperationalHelpContent {
                 root.getChildren().add(bullet(line));
             }
         }
-        if (DiagramTypeId.UML_SEQUENCE.equals(diagramTypeId)) {
-            root.getChildren().add(section("Figura anotada"));
-            root.getChildren().add(ManualFigureNodeFactory.create(new TheoryFigureReference(
-                    "uml-sequence-anatomy",
-                    "Anatomía de un diagrama de secuencia: participante, línea de vida y mensajes.")));
-        }
+        addAnnotatedFigure(root, diagramTypeId);
         root.getChildren().add(section("Capas de consulta"));
         root.getChildren().add(bullet("SideDock: uso de la herramienta, selección, inspección y revisión inmediata."));
         root.getChildren().add(bullet("Guía académica: teoría, notación, fundamentos y errores conceptuales."));
         root.getChildren().add(bullet("Recursos IA: plantillas y ejemplos para generar Markdown compatible y revisable."));
         return root;
+    }
+
+    private static void addAnnotatedFigure(VBox root, DiagramTypeId diagramTypeId) {
+        if (diagramTypeId == null) {
+            return;
+        }
+        THEORY_CATALOG.findByDiagramType(diagramTypeId)
+                .flatMap(OperationalHelpContent::firstFigure)
+                .ifPresent(figure -> {
+                    root.getChildren().add(section("Figura anotada"));
+                    root.getChildren().add(ManualFigureNodeFactory.create(figure));
+                });
+    }
+
+    private static Optional<TheoryFigureReference> firstFigure(TheoryTopic topic) {
+        return topic.sections().stream()
+                .flatMap(section -> section.figures().stream())
+                .findFirst();
     }
 
     private static Label section(String text) {
