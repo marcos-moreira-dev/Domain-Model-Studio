@@ -5,7 +5,6 @@ import com.marcosmoreira.domainmodelstudio.presentation.conceptual.ConceptualEdi
 import com.marcosmoreira.domainmodelstudio.presentation.canvas.WelcomeWorkspaceView;
 import com.marcosmoreira.domainmodelstudio.presentation.datadictionary.DataDictionaryEditorView;
 import com.marcosmoreira.domainmodelstudio.presentation.dialogs.AboutDialog;
-import com.marcosmoreira.domainmodelstudio.presentation.dialogs.ManualDialog;
 import com.marcosmoreira.domainmodelstudio.presentation.modulemap.ModuleMapEditorView;
 import com.marcosmoreira.domainmodelstudio.presentation.umlclass.UmlClassDiagramEditorView;
 import com.marcosmoreira.domainmodelstudio.presentation.umlclass.UmlClassCodeEditorSettingsDialog;
@@ -328,7 +327,7 @@ public final class MainShellView {
         MenuItem manual = new MenuItem("Guía académica");
         manual.setAccelerator(KeyCombination.keyCombination("F1"));
         manual.setOnAction(event -> {
-            ManualDialog.show();
+            viewModel.openManual();
             viewModel.updateStatus("Guía académica abierta.");
         });
 

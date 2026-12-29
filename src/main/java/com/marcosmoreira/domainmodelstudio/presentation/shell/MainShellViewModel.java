@@ -288,6 +288,10 @@ public final class MainShellViewModel {
         commandHandler.requestExportPdf();
     }
 
+    public void openManual() {
+        commandHandler.requestOpenManual();
+    }
+
     public void exportClientBatch() {
         commandHandler.requestExportClientBatch();
     }

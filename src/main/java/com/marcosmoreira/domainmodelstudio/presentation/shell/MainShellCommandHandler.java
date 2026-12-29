@@ -618,7 +618,7 @@ public final class MainShellCommandHandler {
         return shellState.activeExportFormatsProperty();
     }
     public void requestOpenManual() {
-        ManualDialog.show();
+        ManualDialog.show(applicationServices.exportServices().exportTheoryGuidePdfUseCase());
         shellState.updateStatus("Guía académica abierta.");
     }
     public void requestExportAiResources() {

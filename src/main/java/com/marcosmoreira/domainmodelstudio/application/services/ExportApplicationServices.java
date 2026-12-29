@@ -7,6 +7,7 @@ import com.marcosmoreira.domainmodelstudio.application.export.ExportMarkdownUseC
 import com.marcosmoreira.domainmodelstudio.application.export.ExportPdfUseCase;
 import com.marcosmoreira.domainmodelstudio.application.export.ExportSvgUseCase;
 import com.marcosmoreira.domainmodelstudio.application.export.ExportUmlClassVisualSnapshotSvgUseCase;
+import com.marcosmoreira.domainmodelstudio.application.theory.ExportTheoryGuidePdfUseCase;
 import java.util.Objects;
 
 /**
@@ -24,6 +25,7 @@ public final class ExportApplicationServices {
     private final ExportDataDictionaryPdfUseCase exportDataDictionaryPdfUseCase;
     private final ExportDataDictionaryMarkdownUseCase exportDataDictionaryMarkdownUseCase;
     private final ExportOpenProjectsForClientUseCase exportOpenProjectsForClientUseCase;
+    private final ExportTheoryGuidePdfUseCase exportTheoryGuidePdfUseCase;
 
     public ExportApplicationServices(
             ExportSvgUseCase exportSvgUseCase,
@@ -32,7 +34,8 @@ public final class ExportApplicationServices {
             ExportPdfUseCase exportPdfUseCase,
             ExportDataDictionaryPdfUseCase exportDataDictionaryPdfUseCase,
             ExportDataDictionaryMarkdownUseCase exportDataDictionaryMarkdownUseCase,
-            ExportOpenProjectsForClientUseCase exportOpenProjectsForClientUseCase
+            ExportOpenProjectsForClientUseCase exportOpenProjectsForClientUseCase,
+            ExportTheoryGuidePdfUseCase exportTheoryGuidePdfUseCase
     ) {
         this.exportSvgUseCase = Objects.requireNonNull(exportSvgUseCase, "exportSvgUseCase");
         this.exportUmlClassVisualSnapshotSvgUseCase = Objects.requireNonNull(
@@ -45,6 +48,8 @@ public final class ExportApplicationServices {
                 exportDataDictionaryMarkdownUseCase, "exportDataDictionaryMarkdownUseCase");
         this.exportOpenProjectsForClientUseCase = Objects.requireNonNull(
                 exportOpenProjectsForClientUseCase, "exportOpenProjectsForClientUseCase");
+        this.exportTheoryGuidePdfUseCase = Objects.requireNonNull(
+                exportTheoryGuidePdfUseCase, "exportTheoryGuidePdfUseCase");
     }
 
     public ExportSvgUseCase exportSvgUseCase() {
@@ -73,5 +78,9 @@ public final class ExportApplicationServices {
 
     public ExportOpenProjectsForClientUseCase exportOpenProjectsForClientUseCase() {
         return exportOpenProjectsForClientUseCase;
+    }
+
+    public ExportTheoryGuidePdfUseCase exportTheoryGuidePdfUseCase() {
+        return exportTheoryGuidePdfUseCase;
     }
 }

@@ -40,6 +40,7 @@ import com.marcosmoreira.domainmodelstudio.application.export.ExportUmlClassVisu
 import com.marcosmoreira.domainmodelstudio.infrastructure.svg.specialized.UmlClassVisualSnapshotSvgExporter;
 import com.marcosmoreira.domainmodelstudio.application.export.ExportMarkdownUseCase;
 import com.marcosmoreira.domainmodelstudio.application.export.ExportPdfUseCase;
+import com.marcosmoreira.domainmodelstudio.infrastructure.pdf.TheoryGuidePdfExporter;
 import com.marcosmoreira.domainmodelstudio.application.importmodel.ImportMarkdownModelUseCase;
 import com.marcosmoreira.domainmodelstudio.application.importbatch.MarkdownBatchImportUseCase;
 import com.marcosmoreira.domainmodelstudio.application.layout.GenerateInitialChenLayoutUseCase;
@@ -194,7 +195,8 @@ public final class ApplicationServicesFactory {
                         new ExportPdfUseCase(infrastructureServices.pdfDiagramExporter()),
                         infrastructureServices.exportDataDictionaryPdfUseCase(),
                         infrastructureServices.exportDataDictionaryMarkdownUseCase(),
-                        infrastructureServices.exportOpenProjectsForClientUseCase()),
+                        infrastructureServices.exportOpenProjectsForClientUseCase(),
+                        new TheoryGuidePdfExporter()),
                 new CatalogApplicationServices(
                         new ListDiagramCategoriesUseCase(categoryCatalog),
                         new ListDiagramTypesUseCase(diagramTypeRegistry),

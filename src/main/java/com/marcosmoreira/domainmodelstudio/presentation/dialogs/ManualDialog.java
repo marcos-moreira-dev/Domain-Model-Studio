@@ -1,6 +1,7 @@
 package com.marcosmoreira.domainmodelstudio.presentation.dialogs;
 
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
+import com.marcosmoreira.domainmodelstudio.application.theory.ExportTheoryGuidePdfUseCase;
 import java.util.List;
 import java.util.Optional;
 import javafx.geometry.Insets;
@@ -35,14 +36,18 @@ public final class ManualDialog {
     }
 
     public static void show() {
-        show(null);
+        show(null, null);
+    }
+
+    public static void show(ExportTheoryGuidePdfUseCase pdfExporter) {
+        show(null, pdfExporter);
     }
 
     public static void showForDiagramType(DiagramTypeId diagramTypeId) {
-        show(diagramTypeId);
+        show(diagramTypeId, null);
     }
 
-    private static void show(DiagramTypeId initialDiagramType) {
+    private static void show(DiagramTypeId initialDiagramType, ExportTheoryGuidePdfUseCase pdfExporter) {
         List<ManualCategory> categories = ManualContent.categories();
         ManualSearchIndex searchIndex = new ManualSearchIndex(categories);
         Optional<String> initialTitle = ManualContent.sectionTitleForDiagramType(initialDiagramType);
@@ -89,8 +94,13 @@ public final class ManualDialog {
         closeButton.getStyleClass().add("manual-close-button");
         closeButton.setOnAction(event -> stage.close());
 
+        Button exportPdfButton = new Button("Exportar PDF");
+        exportPdfButton.getStyleClass().add("manual-close-button");
+        exportPdfButton.setDisable(pdfExporter == null);
+        exportPdfButton.setOnAction(event -> ManualPdfExportController.export(stage, pdfExporter));
+
         Region spacer = new Region();
-        HBox footer = new HBox(10, spacer, closeButton);
+        HBox footer = new HBox(10, spacer, exportPdfButton, closeButton);
         footer.getStyleClass().add("manual-footer");
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(8, 12, 8, 12));
