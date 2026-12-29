@@ -23,6 +23,7 @@ class OperationalHelpCatalogToolbarTest {
                 .orElseThrow();
         assertFalse(toolbar.items().isEmpty());
         assertTrue(toolbar.items().stream().allMatch(item -> item.contains(" — ")));
+        assertTrue(enriched.sections().stream().anyMatch(section -> "Recorrido guiado".equals(section.title())));
     }
 
     @Test

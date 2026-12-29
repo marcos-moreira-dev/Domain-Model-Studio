@@ -41,6 +41,11 @@ final class OperationalHelpCatalog {
         }
         List<OperationalHelpSection> sections = new ArrayList<>(profile.sections());
         sections.add(new OperationalHelpSection("Barra de herramientas", toolbar));
+        sections.add(OperationalHelpSection.of("Recorrido guiado",
+                "1. Elige una pestaña en la fila superior; si el tipo tiene varias instancias, usa la subfila.",
+                "2. Haz clic en una figura para revisarla en Estructura y Propiedades.",
+                "3. Edita con la barra de herramientas y observa el resultado en el lienzo.",
+                "4. Guarda el proyecto o expórtalo con las acciones de la barra superior."));
         return new OperationalHelpProfile(profile.title(), profile.subtitle(), sections);
     }
 
