@@ -18,7 +18,7 @@ import java.util.Objects;
  */
 public final class TheoryGuidePdfExporter implements ExportTheoryGuidePdfUseCase {
 
-    private static final String LOGO_RESOURCE = "/branding/domain-model-studio-logo-horizontal.png";
+    private static final String LOGO_RESOURCE = "/branding/domain-model-studio-icon.png";
     private static final double IMAGE_MAX_WIDTH = 430.0;
     private static final double FIGURE_MAX_HEIGHT = 250.0;
 
@@ -50,7 +50,7 @@ public final class TheoryGuidePdfExporter implements ExportTheoryGuidePdfUseCase
         Path logo = copyLogo();
         try {
             if (logo != null) {
-                document.image(logo, 380.0, 64.0);
+                document.image(logo, 84.0, 84.0);
             }
         } finally {
             deleteQuietly(logo);
@@ -90,7 +90,7 @@ public final class TheoryGuidePdfExporter implements ExportTheoryGuidePdfUseCase
                 document.paragraph(section.summary());
                 for (TheoryGuidePdfContent.Block block : section.blocks()) {
                     if (!block.title().isBlank()) {
-                        document.paragraph(block.title());
+                        document.heading(block.title());
                     }
                     for (String line : block.lines()) {
                         writeTheoryLine(document, line);
@@ -110,16 +110,26 @@ public final class TheoryGuidePdfExporter implements ExportTheoryGuidePdfUseCase
         if (line.isEmpty()) {
             return;
         }
+        boolean bullet = line.startsWith("LIST::");
+        String content;
         if (line.startsWith("LIST::")) {
-            document.bullet(line.substring("LIST::".length()).strip());
+            content = line.substring("LIST::".length()).strip();
         } else if (line.startsWith("PARAGRAPH::")) {
-            document.paragraph(line.substring("PARAGRAPH::".length()).strip());
-        } else if (line.startsWith("SUBHEADING::")) {
-            document.paragraph(line.substring("SUBHEADING::".length()).strip());
-        } else if (line.startsWith("EXAMPLE::")) {
-            document.paragraph(line.substring("EXAMPLE::".length()).strip());
+            content = line.substring("PARAGRAPH::".length()).strip();
+        } else if (line.startsWith("SUBHEADING::") || line.startsWith("EXAMPLE::")) {
+            content = line.substring(line.indexOf("::") + 2).strip();
         } else {
-            document.paragraph(line.replaceFirst("^#{2,6}\\s+", ""));
+            content = line.replaceFirst("^#{2,6}\\s+", "");
+        }
+        if (content.startsWith("- ") || content.startsWith("* ") || content.startsWith("• ")) {
+            bullet = true;
+            content = content.substring(2).strip();
+        }
+        content = content.replace("`", "").replace("**", "").replace("__", "").strip();
+        if (bullet) {
+            document.bullet(content);
+        } else {
+            document.paragraph(content);
         }
     }
 

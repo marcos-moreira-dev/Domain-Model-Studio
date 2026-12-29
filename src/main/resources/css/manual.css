@@ -121,6 +121,10 @@
     -fx-min-width: 86;
     -fx-pref-width: 86;
 }
+.manual-export-button {
+    -fx-min-width: 132;
+    -fx-pref-width: 132;
+}
 /* -------------------------------------------------------------------------
 /* -------------------------------------------------------------------------
  * Figuras didácticas de la referencia académica

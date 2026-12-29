@@ -57,7 +57,7 @@ final class OperationalHelpCatalog {
         List<OperationalHelpSection> sections = new ArrayList<>(profile.sections());
         sections.add(new OperationalHelpSection("Barra de herramientas", toolbar));
         sections.add(OperationalHelpSection.of("Recorrido guiado",
-                "1. Elige una pestaña en la fila superior; si el tipo tiene varias instancias, usa la subfila.",
+                "1. Elige en la parte superior el diagrama que quieras revisar; si hay varios del mismo tipo, aparece una pestaña por cada uno.",
                 "2. Haz clic en una figura para revisarla en Estructura y Propiedades.",
                 "3. Edita con la barra de herramientas y observa el resultado en el lienzo.",
                 "4. Guarda el proyecto o expórtalo con las acciones de la barra superior."));
@@ -68,14 +68,14 @@ final class OperationalHelpCatalog {
         return profile(title, subtitle,
                 OperationalHelpSection.of("Uso operativo",
                         "Revisa entidades, campos, nombres técnicos, restricciones y descripciones.",
-                        "Edita metadatos del documento cuando prepares una entrega para cliente.",
-                        "Usa la exportación PDF/Markdown solo después de revisar entidades y campos."),
+                        "Completa los datos generales del documento cuando prepares una entrega para el cliente.",
+                        "Exporta el diccionario solo después de revisar entidades y campos."),
                 OperationalHelpSection.of("Límites del módulo",
-                        "No es un ERD ni un modelo físico de base de datos.",
+                        "No es un diagrama entidad-relación ni un modelo físico de base de datos.",
                         "No representa relaciones visuales; documenta el vocabulario de datos."),
                 OperationalHelpSection.of("IA y revisión",
-                        "Los recursos IA pueden generar un primer Markdown estructurado.",
-                        "Reimporta solo documentos que respeten la plantilla de diccionario de datos."));
+                        "Los recursos de IA pueden proponer un primer borrador estructurado del diccionario.",
+                        "Importa solo documentos que respeten la plantilla de diccionario de datos."));
     }
 
     private static OperationalHelpProfile logicalBusiness(String title, String subtitle) {
@@ -83,10 +83,10 @@ final class OperationalHelpCatalog {
                 OperationalHelpSection.of("Uso operativo",
                         "Navega reglas, precondiciones, invariantes, acciones, entidades y preguntas pendientes.",
                         "Corrige el expediente importado antes de usarlo como fuente revisable.",
-                        "Usa validación y trazas internas para detectar vacíos o referencias pendientes."),
+                        "Usa la validación para detectar vacíos o referencias pendientes."),
                 OperationalHelpSection.of("Artefactos compatibles",
-                        "El levantamiento puede servir como fuente para otros Markdown, pero la selección, generación y revisión corresponden al usuario y a la IA.",
-                        "Exporta el Markdown canónico del levantamiento y úsalo como insumo cuando decidas construir otros artefactos compatibles."),
+                        "El levantamiento puede servir como fuente para otros documentos, pero la selección, generación y revisión corresponden al usuario y a la IA.",
+                        "Exporta el documento canónico del levantamiento y úsalo como insumo cuando decidas construir otros artefactos compatibles."),
                 OperationalHelpSection.of("Criterio de uso",
                         "Este módulo es la fuente lógica; otros artefactos pueden reutilizar sus IDs, nombres y reglas bajo revisión del usuario y la IA.",
                         "La guía académica explica teoría; esta ayuda explica cómo operar la herramienta."));
@@ -96,14 +96,14 @@ final class OperationalHelpCatalog {
         return profile(title, subtitle,
                 OperationalHelpSection.of("Uso operativo",
                         "Revisa roles, permisos y asignaciones desde la matriz central.",
-                        "Usa las pestañas laterales para localizar roles, permisos y decisiones específicas.",
+                        "Usa las secciones laterales para localizar roles, permisos y decisiones específicas.",
                         "Edita condiciones o alcances antes de exportar la matriz."),
                 OperationalHelpSection.of("Límites del módulo",
                         "No conviertas esta matriz en un grafo; su lectura principal es rol contra permiso.",
                         "Para matrices grandes, revisa por módulos o bloques de permisos."),
                 OperationalHelpSection.of("Exportación",
-                        "SVG/PNG funcionan como salida visual documental.",
-                        "Markdown conserva una estructura revisable e importable."));
+                        "La exportación visual sirve como respaldo documental de la matriz.",
+                        "La exportación de texto conserva una estructura revisable e importable."));
     }
 
     private static OperationalHelpProfile wireframes(String title, String subtitle) {
@@ -116,15 +116,15 @@ final class OperationalHelpCatalog {
                         "No es Figma, no es prototipado interactivo y no promete diseño visual final.",
                         "Prioriza claridad de estructura sobre decoración."),
                 OperationalHelpSection.of("Exportación",
-                        "Exporta como vista documental general cuando necesites respaldar pantallas.",
-                        "La exportación por pantalla individual queda reservada para una mejora simple posterior."));
+                        "Exporta la vista general cuando necesites respaldar las pantallas.",
+                        "Revisa el resultado antes de compartirlo como documento de entrega."));
     }
 
     private static OperationalHelpProfile moduleMap(String title, String subtitle) {
         return profile(title, subtitle,
                 OperationalHelpSection.of("Uso operativo",
                         "Revisa módulos, submódulos y dependencias como arquitectura funcional de alto nivel.",
-                        "Usa la pestaña Dependencias para auditar acoplamientos entre módulos.",
+                        "Usa la sección Dependencias para revisar qué módulos se necesitan entre sí.",
                         "Edita responsabilidades, estado y observaciones antes de exportar."),
                 OperationalHelpSection.of("Lectura del diagrama",
                         "Cada caja representa un módulo o submódulo operativo.",
@@ -139,7 +139,7 @@ final class OperationalHelpCatalog {
                         "Exporta vistas revisadas, no necesariamente el universo completo del código."),
                 OperationalHelpSection.of("Criterio técnico",
                         "La vista activa puede ser un subconjunto filtrado para documentación.",
-                        "El .dms conserva el proyecto editable completo."));
+                        "El proyecto guardado conserva el diagrama editable completo."));
     }
 
     private static OperationalHelpProfile screenFlow(String title, String subtitle) {
@@ -192,7 +192,7 @@ final class OperationalHelpCatalog {
 
     private static OperationalHelpSection architectureExportSection() {
         return OperationalHelpSection.of("Exportación",
-                "SVG es vectorial documental; no promete copia exacta WYSIWYG del canvas.");
+                "La exportación vectorial es documental; puede no coincidir exactamente con lo que ves en pantalla.");
     }
 
     private static OperationalHelpProfile behavior(String title, String subtitle) {
@@ -269,13 +269,13 @@ final class OperationalHelpCatalog {
                 OperationalHelpSection.of("Uso operativo",
                         "Selecciona nodos o relaciones desde el lienzo o desde Estructura.",
                         "Edita título, descripción, estado y referencias desde Propiedades.",
-                        "Mueve nodos en el canvas común para ordenar macroflujos, microflujos, casos de uso y elementos lógicos."),
+                        "Mueve los nodos en el lienzo para ordenar macroflujos, microflujos, casos de uso y elementos lógicos."),
                 OperationalHelpSection.of("Leyenda y códigos",
-                        "La pestaña Leyenda explica MF, FL, CU, ACC, RN, PRE, INV, POST, ENT, EST, REP, RISK y PEND.",
+                        "La sección Leyenda explica MF, FL, CU, ACC, RN, PRE, INV, POST, ENT, EST, REP, RISK y PEND.",
                         "Usa códigos estables para mantener trazabilidad con el Levantamiento lógico del negocio."),
                 OperationalHelpSection.of("Relaciones y validación",
                         "Revisa relaciones como contiene, usa, ejecuta, requiere, protege, garantiza, crea, consulta y bloquea.",
-                        "La validación lateral avisa cuando una relación no es semánticamente esperada."),
+                        "La validación de la sección lateral avisa cuando una relación no es semánticamente esperada."),
                 OperationalHelpSection.of("Alcance de herramienta",
                         "Este proyecto es una vista visual compatible con la lógica del negocio, no un grafo libre genérico.",
                         "La guía académica explica los conceptos; esta ayuda explica cómo operar el proyecto."));
@@ -285,7 +285,7 @@ final class OperationalHelpCatalog {
         return profile(title, subtitle,
                 OperationalHelpSection.of("Uso operativo",
                         "Revisa el artefacto activo desde su vista principal.",
-                        "Usa los módulos laterales disponibles según el tipo de proyecto.",
+                        "Usa las secciones laterales disponibles según el tipo de diagrama.",
                         "Guarda o exporta cuando el contenido esté revisado."),
                 OperationalHelpSection.of("Capas de ayuda",
                         "La guía académica explica teoría y notación.",

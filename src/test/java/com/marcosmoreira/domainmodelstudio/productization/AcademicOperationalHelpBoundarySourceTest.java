@@ -27,8 +27,8 @@ class AcademicOperationalHelpBoundarySourceTest {
         assertFalse(manualDialog.contains("Guía operativa de Domain Model Studio"));
 
         assertTrue(operationalHelp.contains("Ayuda operativa breve del módulo activo"));
-        assertTrue(operationalHelp.contains("Ayuda de herramienta: operación del módulo activo"));
-        assertTrue(operationalHelp.contains("SideDock: uso de la herramienta"));
+        assertTrue(operationalHelp.contains("Ayuda de herramienta: cómo usar el diagrama activo"));
+        assertTrue(operationalHelp.contains("Esta ayuda: cómo usar la herramienta"));
         assertTrue(operationalHelp.contains("Guía académica: teoría, notación"));
         assertTrue(standardModules.contains("SideDockModuleId.HELP"));
     }

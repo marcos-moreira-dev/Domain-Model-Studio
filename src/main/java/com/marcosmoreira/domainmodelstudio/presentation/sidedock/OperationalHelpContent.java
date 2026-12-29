@@ -9,7 +9,6 @@ import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
 import java.util.Optional;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
-import javafx.scene.control.TitledPane;
 import javafx.scene.layout.VBox;
 
 /** Ayuda operativa breve del módulo activo; complementa la referencia académica. */
@@ -36,28 +35,21 @@ final class OperationalHelpContent {
             root.getChildren().add(label(profile.subtitle(), "module-help-text"));
         }
         root.getChildren().add(label(
-                "Ayuda de herramienta: operación del módulo activo. La guía académica y los recursos IA viven en sus espacios propios.",
+                "Ayuda de herramienta: cómo usar el diagrama activo. La guía académica y los recursos IA están en sus propias secciones.",
                 "module-help-note"
         ));
         root.getChildren().add(section("Qué puedes hacer aquí"));
-        boolean first = true;
         for (OperationalHelpSection section : profile.sections()) {
-            VBox body = new VBox(6);
-            body.getStyleClass().add("module-help-disclosure-body");
+            root.getChildren().add(section(section.title()));
             for (String line : section.items()) {
-                body.getChildren().add(bullet(line));
+                root.getChildren().add(bullet(line));
             }
-            root.getChildren().add(disclosure(section.title(), body, first));
-            first = false;
         }
         addAnnotatedFigure(root, diagramTypeId);
-        VBox layers = new VBox(6);
-        layers.getStyleClass().add("module-help-disclosure-body");
-        layers.getChildren().addAll(
-                bullet("SideDock: uso de la herramienta, selección, inspección y revisión inmediata."),
-                bullet("Guía académica: teoría, notación, fundamentos y errores conceptuales."),
-                bullet("Recursos IA: plantillas y ejemplos para generar Markdown compatible y revisable."));
-        root.getChildren().add(disclosure("Capas de consulta", layers, false));
+        root.getChildren().add(section("Capas de consulta"));
+        root.getChildren().add(bullet("Esta ayuda: cómo usar la herramienta, seleccionar, inspeccionar y revisar."));
+        root.getChildren().add(bullet("Guía académica: teoría, notación, fundamentos y errores conceptuales."));
+        root.getChildren().add(bullet("Recursos IA: plantillas y ejemplos para preparar contenido compatible y revisable."));
         return root;
     }
 
@@ -68,10 +60,8 @@ final class OperationalHelpContent {
         THEORY_CATALOG.findByDiagramType(diagramTypeId)
                 .flatMap(OperationalHelpContent::firstFigure)
                 .ifPresent(figure -> {
-                    VBox body = new VBox(6);
-                    body.getStyleClass().add("module-help-disclosure-body");
-                    body.getChildren().add(ManualFigureNodeFactory.create(figure));
-                    root.getChildren().add(disclosure("Figura anotada", body, false));
+                    root.getChildren().add(section("Figura anotada"));
+                    root.getChildren().add(ManualFigureNodeFactory.create(figure));
                 });
     }
 
@@ -83,15 +73,6 @@ final class OperationalHelpContent {
 
     private static Label section(String text) {
         return label(text, "module-help-section");
-    }
-
-    private static TitledPane disclosure(String title, VBox body, boolean expanded) {
-        TitledPane pane = new TitledPane(title, body);
-        pane.getStyleClass().add("module-help-disclosure");
-        pane.setExpanded(expanded);
-        pane.setAnimated(false);
-        pane.setMaxWidth(Double.MAX_VALUE);
-        return pane;
     }
 
     private static Label bullet(String text) {

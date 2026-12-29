@@ -96,7 +96,7 @@ public final class ManualDialog {
         closeButton.setOnAction(event -> stage.close());
 
         Button exportPdfButton = new Button("Exportar PDF");
-        exportPdfButton.getStyleClass().add("manual-close-button");
+        exportPdfButton.getStyleClass().add("manual-export-button");
         exportPdfButton.setMinWidth(Region.USE_PREF_SIZE);
         exportPdfButton.setDisable(pdfExporter == null);
         exportPdfButton.setOnAction(event -> ManualPdfExportController.export(stage, pdfExporter));

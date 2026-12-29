@@ -103,6 +103,10 @@ final class ManualPdfExportController {
             try {
                 Node figure = ManualFigureNodeFactory.create(reference);
                 Scene scene = new Scene(new Group(figure));
+                java.net.URL stylesheet = ManualPdfExportController.class.getResource("/css/app-light.css");
+                if (stylesheet != null) {
+                    scene.getStylesheets().add(stylesheet.toExternalForm());
+                }
                 scene.getRoot().applyCss();
                 scene.getRoot().layout();
                 WritableImage snapshot = figure.snapshot(null, null);
