@@ -8,7 +8,7 @@
 - [x] Corregir el label «Zoom» de la barra de estado en superficies especializadas (`0a42f64`).
 - [x] Corregir los solapes de óvalos del Modelo conceptual de Óptica (`0a42f64`): **0 solapes**.
 - [ ] Limpieza de tests/documentación: propuesta lista (`PROPUESTA_LIMPIEZA_CIERRE_V1.md`), **pendiente de aprobación A/B/C/D**.
-- [ ] Publicar notas de release finales (borrador en esta hoja).
+- [x] Notas de release actualizadas (`docs/release/RELEASE_NOTES.md`, sección «estreno»).
 
 ## Evidencia de calidad
 

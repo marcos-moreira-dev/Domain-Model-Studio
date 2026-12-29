@@ -1,5 +1,40 @@
 # Release notes
 
+## Cierre documental automático — estreno (2026-12-29)
+
+### Resumen
+
+Domain Model Studio queda listo para usarse como herramienta seria de diagramación
+documental: **importar, dibujar, editar, validar, guardar y exportar los 19 tipos de
+proyecto** con Markdown de ida y vuelta, persistencia `.dms` y salidas SVG/PNG/Markdown
+(y PDF donde aplica).
+
+### Cambios de cierre
+
+- Auditoría de los 19 tipos: todo el ciclo está cableado (ver
+  `plan_dms_estandar_documental/AUDITORIA_ALINEACION_19_TIPOS.md`).
+- Barra de estado: el «Zoom» refleja la superficie activa, incluidos los workspaces
+  especializados.
+- Modelo conceptual (Chen): el anillo de atributos se expande y separa óvalos; **0 solapes**
+  en el modelo de Óptica.
+- Ayuda operativa por tipo activo (texto plano, sin acordeón) y guía académica con
+  clasificación, figuras y PDF exportable.
+- Layout automático por tipo: rejillas para casos de uso, despliegue técnico, Flujo
+  operativo y Modelo conceptual.
+
+### Calidad
+
+- Suite completa: **2334 tests → 21 preexistentes (triageadas), 0 regresiones**.
+- Smoke de render: 17 tipos visuales generan SVG sin violaciones; 2 tipos documentales
+  (diccionario de datos, levantamiento lógico) se omiten correctamente.
+
+### Fuera de alcance (backlog v2)
+
+- Cobertura documental / inventario / panel de cobertura (G1–G6).
+- Derivación ampliada desde el Levantamiento lógico (7 tipos restantes).
+- Versionado por artefacto + manifiesto de producto (G8).
+- Importador de código Python 3.13 (parte de las fallas preexistentes).
+
 ## 0.0.1-SNAPSHOT — Pre-RC instalable post Recursos IA
 
 Fecha de cierre documental: 2026-05-29
