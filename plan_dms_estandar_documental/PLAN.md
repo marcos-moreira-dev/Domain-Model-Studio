@@ -62,13 +62,16 @@ Convertir Domain Model Studio en un **estándar documental**: el Markdown es la 
 **Cobertura completa:** cada elemento queda trazado en el viewpoint que le corresponde, verificado con matriz CU→artefactos sin huecos.
 
 > **2026-12-29 — Formalización del estándar de cobertura:** detalle en
-> `ESTANDAR_COBERTURA_ARTEFACTOS.md`. La cardinalidad (SINGLE/MULTIPLE) ya agrupa pestañas,
-> pero **hoy no exige ni cuenta artefactos faltantes**. Se define el *Perfil documental del
-> producto* (interno, sin entrega a cliente y **sin bloqueos**: cobertura sólo informativa)
-> con unidad/mínimo recomendado por tipo, el inventario de unidades esperadas (propuesto
-> desde el Levantamiento lógico y editable a mano), el panel de cobertura, avisos no
-> bloqueantes, la derivación ampliada (G1–G6) y versionado por artefacto + manifiesto de
-> producto (G8).
+> `ESTANDAR_COBERTURA_ARTEFACTOS.md`. **DMS es un producto para cualquier persona**: no trae
+> etiquetas, perfiles ni reglas de MMDevCo por defecto. El estándar de uso de MMDevCo (qué
+> tipos recomienda para sus productos, interno y sin entrega a cliente) vive en la
+> **bitácora de empresa**. Si DMS ofrece cobertura documental, será **genérica, opcional y
+> configurable por el usuario**, sin bloquear nunca. La cardinalidad (SINGLE/MULTIPLE) ya
+> agrupa pestañas, pero **hoy no exige ni cuenta artefactos faltantes**. El inventario de
+> unidades se propone desde el **Levantamiento lógico estructurado** (no texto libre) y es
+> editable a mano; faltan el panel de cobertura genérico, avisos no bloqueantes, la
+> derivación ampliada (G1–G6) y el versionado ya decidido: **versión por artefacto +
+> manifiesto de producto** (G8).
 > **Corrección Wireframe:** no es "1 por pantalla"; es **1 documento por módulo/aplicación
 > con N pantallas dentro** (coincide con `WireframeDocument.screens()`), validadas contra
 > el flujo de pantallas del módulo.
