@@ -508,7 +508,7 @@ public final class MainShellCommandHandler {
                 descriptor,
                 categoryDisplayName(descriptor));
         ProjectSession session = projectSessionCoordinator.createPlaceholderSession(project, placeholder, dirty, projectFile);
-        shellState.addProjectTab(session.tabId, placeholder.title(), dirty);
+        shellState.addProjectTab(session.tabId, placeholder.title(), dirty, descriptor.id());
         activateProjectSession(session, statusLabel);
     }
     private String categoryDisplayName(DiagramTypeDescriptor descriptor) {
