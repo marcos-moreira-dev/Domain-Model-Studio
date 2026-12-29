@@ -356,12 +356,14 @@ public final class ZoomableDiagramSurface implements DiagramSurfaceCommandPort {
         if (nextSize == null || workspaceSize().sameAs(nextSize)) {
             return;
         }
+        DiagramSurfaceViewportController.ViewportAnchor anchor = viewportController.captureAnchor();
         workspaceWidth = nextSize.width();
         workspaceHeight = nextSize.height();
         workspaceRoot.setMinSize(workspaceWidth, workspaceHeight);
         workspaceRoot.setPrefSize(workspaceWidth, workspaceHeight);
         workspaceRoot.setMaxSize(workspaceWidth, workspaceHeight);
         viewportController.workspaceSizeChanged();
+        viewportController.restoreAnchor(anchor);
         refreshBackground();
     }
 
