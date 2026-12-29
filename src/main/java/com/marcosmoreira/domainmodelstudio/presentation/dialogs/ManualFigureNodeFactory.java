@@ -8,7 +8,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 
 /** Crea figuras didácticas simples para la referencia académica teórica. */
-final class ManualFigureNodeFactory {
+public final class ManualFigureNodeFactory {
 
     private static final double WIDTH = 470;
     private static final double HEIGHT = 170;
@@ -16,7 +16,7 @@ final class ManualFigureNodeFactory {
     private ManualFigureNodeFactory() {
     }
 
-    static Node create(TheoryFigureReference reference) {
+    public static Node create(TheoryFigureReference reference) {
         Pane canvas = new Pane();
         canvas.getStyleClass().add("manual-figure-canvas");
         canvas.setPrefSize(WIDTH, HEIGHT);

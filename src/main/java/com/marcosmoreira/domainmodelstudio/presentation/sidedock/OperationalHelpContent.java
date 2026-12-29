@@ -1,6 +1,8 @@
 package com.marcosmoreira.domainmodelstudio.presentation.sidedock;
 
+import com.marcosmoreira.domainmodelstudio.application.theory.TheoryFigureReference;
 import com.marcosmoreira.domainmodelstudio.domain.catalog.DiagramTypeId;
+import com.marcosmoreira.domainmodelstudio.presentation.dialogs.ManualFigureNodeFactory;
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
@@ -38,6 +40,12 @@ final class OperationalHelpContent {
             for (String line : section.items()) {
                 root.getChildren().add(bullet(line));
             }
+        }
+        if (DiagramTypeId.UML_SEQUENCE.equals(diagramTypeId)) {
+            root.getChildren().add(section("Figura anotada"));
+            root.getChildren().add(ManualFigureNodeFactory.create(new TheoryFigureReference(
+                    "uml-sequence-anatomy",
+                    "Anatomía de un diagrama de secuencia: participante, línea de vida y mensajes.")));
         }
         root.getChildren().add(section("Capas de consulta"));
         root.getChildren().add(bullet("SideDock: uso de la herramienta, selección, inspección y revisión inmediata."));
