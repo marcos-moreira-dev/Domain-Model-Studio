@@ -90,7 +90,7 @@ public final class DiagramWorkbenchView {
         WorkbenchSideDockModules.registerVisualModules(
                 sideDockRegistry,
                 descriptor,
-                sideDockDiagramType,
+                contributor::diagramTypeId,
                 structurePanel,
                 propertiesPanel,
                 contributor.additionalSideDockModules()

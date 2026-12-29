@@ -10,6 +10,7 @@ import com.marcosmoreira.domainmodelstudio.presentation.sidedock.StandardSideDoc
 import com.marcosmoreira.domainmodelstudio.presentation.workspace.WorkspaceKind;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javafx.scene.Parent;
 
 /** Registra módulos laterales comunes sin acoplar las vistas a cada variante de workspace. */
@@ -21,7 +22,7 @@ final class WorkbenchSideDockModules {
     static void registerVisualModules(
             SideDockModuleRegistry registry,
             DiagramWorkbenchDescriptor descriptor,
-            DiagramTypeId diagramTypeId,
+            Supplier<DiagramTypeId> diagramTypeIdSupplier,
             Optional<Parent> structurePanel,
             Optional<Parent> propertiesPanel,
             List<SideDockModule> additionalModules
@@ -37,8 +38,10 @@ final class WorkbenchSideDockModules {
                 panel
         )));
         additionalModules.forEach(registry::register);
-        registerOperationalHelpIfUseful(registry, descriptor.workspaceKind(), diagramTypeId, descriptor.title(),
-                descriptor.subtitle(), additionalModules);
+        if (descriptor.workspaceKind() != WorkspaceKind.CONCEPTUAL_CANVAS && !containsHelp(additionalModules)) {
+            registry.register(StandardSideDockModules.operationalHelp(
+                    descriptor.workspaceKind(), diagramTypeIdSupplier, descriptor.title(), descriptor.subtitle()));
+        }
     }
 
     static void registerStructuredModules(
