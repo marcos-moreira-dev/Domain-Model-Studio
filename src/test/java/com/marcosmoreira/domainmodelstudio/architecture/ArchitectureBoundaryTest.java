@@ -28,6 +28,7 @@ class ArchitectureBoundaryTest {
             "main/java/com/marcosmoreira/domainmodelstudio/application/ApplicationServices.java",
             "main/java/com/marcosmoreira/domainmodelstudio/presentation/canvas/DiagramCanvasView.java",
             "main/java/com/marcosmoreira/domainmodelstudio/presentation/canvas/DiagramCanvasViewModel.java",
+            "main/java/com/marcosmoreira/domainmodelstudio/presentation/diagramcanvas/ZoomableDiagramSurface.java",
             "main/java/com/marcosmoreira/domainmodelstudio/presentation/datadictionary/DataDictionaryEditorView.java",
             "main/java/com/marcosmoreira/domainmodelstudio/presentation/inspector/InspectorView.java",
             "main/java/com/marcosmoreira/domainmodelstudio/presentation/inspector/InspectorViewModel.java",

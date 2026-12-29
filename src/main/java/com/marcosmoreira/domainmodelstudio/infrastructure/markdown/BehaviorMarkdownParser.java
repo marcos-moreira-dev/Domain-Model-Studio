@@ -278,9 +278,8 @@ public final class BehaviorMarkdownParser implements MarkdownModelParser {
             return BehaviorNodeKind.STATE;
         }
         if (kind == BehaviorDiagramKind.UML_ACTIVITY) {
-            if (normalized.contains("carril") || normalized.contains("swimlane")
-                    || normalized.contains("responsable") || normalized.contains("area") || normalized.contains("área")
-                    || normalized.contains("participante")) return BehaviorNodeKind.LANE;
+            if (normalized.contains("carril") || normalized.contains("swimlane") || normalized.contains("participante")
+                    || normalized.contains("responsable") || normalized.contains("area") || normalized.contains("área")) return BehaviorNodeKind.LANE;
             if (normalized.contains("inicio") || normalized.contains("inicial")) return BehaviorNodeKind.INITIAL_STATE;
             if (normalized.contains("fin") || normalized.contains("final")) return BehaviorNodeKind.FINAL_STATE;
             if (normalized.contains("decision") || normalized.contains("decisión") || normalized.contains("?")) return BehaviorNodeKind.DECISION;
@@ -291,8 +290,7 @@ public final class BehaviorMarkdownParser implements MarkdownModelParser {
         if (normalized.contains("inicio")) return BehaviorNodeKind.START_EVENT;
         if (normalized.contains("fin")) return BehaviorNodeKind.END_EVENT;
         if (normalized.contains("decision") || normalized.contains("decisión") || normalized.contains("?")) return BehaviorNodeKind.DECISION;
-        if (normalized.contains("carril") || normalized.contains("responsable") || normalized.contains("area") || normalized.contains("área")
-                || normalized.contains("participante")) return BehaviorNodeKind.LANE;
+        if (normalized.contains("carril") || normalized.contains("responsable") || normalized.contains("area") || normalized.contains("área") || normalized.contains("participante")) return BehaviorNodeKind.LANE;
         if (normalized.contains("documento") || normalized.contains("evidencia") || normalized.contains("nota")) return BehaviorNodeKind.NOTE;
         return BehaviorNodeKind.ACTIVITY;
     }
