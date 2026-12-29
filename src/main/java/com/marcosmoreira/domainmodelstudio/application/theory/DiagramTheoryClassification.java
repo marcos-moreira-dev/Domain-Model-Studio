@@ -59,4 +59,20 @@ public final class DiagramTheoryClassification {
         }
         return CATEGORIES.getOrDefault(type, Category.DMS_PROPRIETARY);
     }
+
+    private static final Map<DiagramTypeId, String> STANDARD_REFERENCES = Map.ofEntries(
+            Map.entry(DiagramTypeId.UML_USE_CASE, "OMG UML 2.5.1"),
+            Map.entry(DiagramTypeId.UML_ACTIVITY, "OMG UML 2.5.1"),
+            Map.entry(DiagramTypeId.UML_SEQUENCE, "OMG UML 2.5.1"),
+            Map.entry(DiagramTypeId.UML_STATE, "OMG UML 2.5.1"),
+            Map.entry(DiagramTypeId.UML_CLASS, "OMG UML 2.5.1"),
+            Map.entry(DiagramTypeId.BPMN_BASIC, "OMG BPMN 2.0"),
+            Map.entry(DiagramTypeId.C4_CONTEXT, "C4 Model (Simon Brown)"),
+            Map.entry(DiagramTypeId.C4_CONTAINERS, "C4 Model (Simon Brown)"),
+            Map.entry(DiagramTypeId.TECHNICAL_DEPLOYMENT, "C4 Model (Simon Brown)"));
+
+    /** Referencia estándar reconocida para los tipos STANDARD; vacío para adaptaciones y propios. */
+    public static String standardReference(DiagramTypeId type) {
+        return STANDARD_REFERENCES.getOrDefault(type, "");
+    }
 }

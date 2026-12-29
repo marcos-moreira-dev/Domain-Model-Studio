@@ -39,4 +39,12 @@ class DiagramTheoryClassificationTest {
         assertEquals(DMS_ADAPTATION, TheoryTopicId.CONCEPTUAL_MODEL.category());
         assertEquals(DMS_PROPRIETARY, TheoryTopicId.LOGICAL_BUSINESS_GRAPH.category());
     }
+
+    @Test
+    void standardReferencesMatchTheSourceStandard() {
+        assertEquals("OMG UML 2.5.1", DiagramTheoryClassification.standardReference(DiagramTypeId.UML_SEQUENCE));
+        assertEquals("OMG BPMN 2.0", DiagramTheoryClassification.standardReference(DiagramTypeId.BPMN_BASIC));
+        assertEquals("C4 Model (Simon Brown)", DiagramTheoryClassification.standardReference(DiagramTypeId.C4_CONTEXT));
+        assertEquals("", DiagramTheoryClassification.standardReference(DiagramTypeId.CONCEPTUAL_MODEL));
+    }
 }
