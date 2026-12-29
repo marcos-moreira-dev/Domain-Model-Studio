@@ -38,22 +38,39 @@ public final class UmlUseCaseAutoLayoutPolicy {
         }
         List<VisualNodeReference> references = new ArrayList<>();
         append(references, leftActors, LEFT_ACTOR_BASE, 105.0, 112.0);
-        append(references, boundaries, SYSTEM_BOUNDARY_BASE, 760.0, 560.0);
+        VisualTextFitPolicy.BoxSize boundary = boundarySize(useCases);
+        append(references, boundaries, SYSTEM_BOUNDARY_BASE, boundary.width(), boundary.height());
         appendUseCases(references, useCases);
         append(references, rightActors, RIGHT_ACTOR_BASE, 105.0, 112.0);
         return references;
     }
 
+    private VisualTextFitPolicy.BoxSize boundarySize(List<BehaviorNode> useCases) {
+        int count = Math.max(1, useCases.size());
+        int columns = Math.max(1, (int) Math.ceil(Math.sqrt(count)));
+        int rows = Math.max(1, (int) Math.ceil((double) count / columns));
+        double maxWidth = useCases.stream().mapToDouble(node -> useCaseSize(node).width()).max().orElse(210.0);
+        double maxHeight = useCases.stream().mapToDouble(node -> useCaseSize(node).height()).max().orElse(90.0);
+        double width = Math.max(760.0, columns * maxWidth + (columns - 1) * 60.0 + 160.0);
+        double height = Math.max(560.0, rows * maxHeight + (rows - 1) * 60.0 + 140.0);
+        return new VisualTextFitPolicy.BoxSize(width, height);
+    }
+
+    private VisualTextFitPolicy.BoxSize useCaseSize(BehaviorNode node) {
+        VisualTextFitPolicy.BoxSize fitted = textFitPolicy.fitCard(
+                new VisualTextFitPolicy.BoxSize(205.0, 86.0), node.displayName(), node.description());
+        // Un óvalo inscribe un rectángulo más angosto: escala el ajuste de tarjeta por ~sqrt(2).
+        double width = Math.max(210.0, fitted.width() * 1.45);
+        double height = Math.max(90.0, fitted.height() * 1.45);
+        return new VisualTextFitPolicy.BoxSize(width, height);
+    }
+
     private void appendUseCases(List<VisualNodeReference> references, List<BehaviorNode> useCases) {
         int index = 0;
         for (BehaviorNode node : useCases) {
-            VisualTextFitPolicy.BoxSize fitted = textFitPolicy.fitCard(
-                    new VisualTextFitPolicy.BoxSize(205.0, 86.0), node.displayName(), node.description());
-            // Un óvalo inscribe un rectángulo más angosto: escala el ajuste de tarjeta por ~sqrt(2).
-            double width = Math.max(210.0, fitted.width() * 1.45);
-            double height = Math.max(90.0, fitted.height() * 1.45);
+            VisualTextFitPolicy.BoxSize size = useCaseSize(node);
             references.add(new VisualNodeReference(
-                    VisualElementLayoutIds.behaviorNode(node.id()), width, height, USE_CASE_BASE + index++));
+                    VisualElementLayoutIds.behaviorNode(node.id()), size.width(), size.height(), USE_CASE_BASE + index++));
         }
     }
 
