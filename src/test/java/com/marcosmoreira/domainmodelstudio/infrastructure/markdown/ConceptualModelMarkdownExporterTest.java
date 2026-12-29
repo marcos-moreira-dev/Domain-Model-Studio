@@ -26,6 +26,15 @@ class ConceptualModelMarkdownExporterTest {
                 com.marcosmoreira.domainmodelstudio.domain.diagram.DiagramElementId.of("pedido")).isPresent());
     }
 
+    @Test
+    void markdownRoundTripIsStable() throws Exception {
+        DiagramProject original = parser.parse(markdown(), "restaurante.md");
+        String first = exporter.export(original);
+        DiagramProject reparsed = parser.parse(first, "restaurante_r1.md");
+        String second = exporter.export(reparsed);
+        assertEquals(first, second, "Re-serializar un proyecto re-parsed debe ser estable (sin churn de diff).");
+    }
+
     private static String markdown() {
         return """
                 ---
