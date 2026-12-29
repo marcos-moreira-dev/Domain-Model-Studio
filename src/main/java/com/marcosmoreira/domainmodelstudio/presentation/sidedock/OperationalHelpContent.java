@@ -27,7 +27,7 @@ final class OperationalHelpContent {
 
     static Parent create(WorkspaceKind kind, DiagramTypeId diagramTypeId, String title, String subtitle) {
         OperationalHelpProfile profile = OperationalHelpCatalog.withToolbarHelp(
-                OperationalHelpCatalog.profile(kind, title, subtitle), diagramTypeId);
+                OperationalHelpCatalog.profile(kind, diagramTypeId, title, subtitle), diagramTypeId);
         VBox root = new VBox(10);
         root.getProperties().put("logicalBusinessScope", LOGICAL_BUSINESS_DOCUMENT_SCOPE);
         root.getStyleClass().add("module-operational-help");

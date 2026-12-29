@@ -30,6 +30,21 @@ final class OperationalHelpCatalog {
         };
     }
 
+    /** Perfil de ayuda del tipo de diagrama activo: no mezcla láminas de otros tipos de la misma familia. */
+    static OperationalHelpProfile profile(
+            WorkspaceKind kind, DiagramTypeId diagramTypeId, String title, String subtitle) {
+        Objects.requireNonNull(kind, "kind");
+        if (diagramTypeId != null) {
+            if (kind == WorkspaceKind.BEHAVIOR_DIAGRAM) {
+                return behaviorForType(diagramTypeId, title, subtitle);
+            }
+            if (kind == WorkspaceKind.ARCHITECTURE_DIAGRAM) {
+                return architectureForType(diagramTypeId, title, subtitle);
+            }
+        }
+        return profile(kind, title, subtitle);
+    }
+
     /** Añade la barra de herramientas real del tipo activo; vacío si no hay tipo identificado. */
     static OperationalHelpProfile withToolbarHelp(OperationalHelpProfile profile, DiagramTypeId diagramTypeId) {
         if (diagramTypeId == null) {
@@ -140,36 +155,101 @@ final class OperationalHelpCatalog {
 
     private static OperationalHelpProfile architecture(String title, String subtitle) {
         return profile(title, subtitle,
-                OperationalHelpSection.of("C4 contexto",
-                        "Revisa personas, sistemas externos y el sistema principal.",
-                        "Comprueba que las relaciones expliquen quién usa o intercambia información."),
-                OperationalHelpSection.of("C4 contenedores",
-                        "Documenta aplicaciones, servicios, bases de datos y responsabilidades principales.",
-                        "Evita prometer nivel de componente si el diagrama solo muestra contenedores."),
-                OperationalHelpSection.of("Despliegue técnico",
-                        "Registra nodos de ejecución, entornos, servicios y dependencias de infraestructura.",
-                        "Usa relaciones para explicar comunicación técnica, no decoración."),
-                OperationalHelpSection.of("Exportación",
-                        "SVG es vectorial documental; no promete copia exacta WYSIWYG del canvas."));
+                c4ContextSection(), c4ContainersSection(), deploymentSection(), architectureExportSection());
+    }
+
+    private static OperationalHelpProfile architectureForType(
+            DiagramTypeId diagramTypeId, String title, String subtitle) {
+        if (DiagramTypeId.C4_CONTEXT.equals(diagramTypeId)) {
+            return profile(title, subtitle, c4ContextSection(), architectureExportSection());
+        }
+        if (DiagramTypeId.C4_CONTAINERS.equals(diagramTypeId)) {
+            return profile(title, subtitle, c4ContainersSection(), architectureExportSection());
+        }
+        if (DiagramTypeId.TECHNICAL_DEPLOYMENT.equals(diagramTypeId)) {
+            return profile(title, subtitle, deploymentSection(), architectureExportSection());
+        }
+        return architecture(title, subtitle);
+    }
+
+    private static OperationalHelpSection c4ContextSection() {
+        return OperationalHelpSection.of("C4 contexto",
+                "Revisa personas, sistemas externos y el sistema principal.",
+                "Comprueba que las relaciones expliquen quién usa o intercambia información.");
+    }
+
+    private static OperationalHelpSection c4ContainersSection() {
+        return OperationalHelpSection.of("C4 contenedores",
+                "Documenta aplicaciones, servicios, bases de datos y responsabilidades principales.",
+                "Evita prometer nivel de componente si el diagrama solo muestra contenedores.");
+    }
+
+    private static OperationalHelpSection deploymentSection() {
+        return OperationalHelpSection.of("Despliegue técnico",
+                "Registra nodos de ejecución, entornos, servicios y dependencias de infraestructura.",
+                "Usa relaciones para explicar comunicación técnica, no decoración.");
+    }
+
+    private static OperationalHelpSection architectureExportSection() {
+        return OperationalHelpSection.of("Exportación",
+                "SVG es vectorial documental; no promete copia exacta WYSIWYG del canvas.");
     }
 
     private static OperationalHelpProfile behavior(String title, String subtitle) {
         return profile(title, subtitle,
-                OperationalHelpSection.of("BPMN básico y flujo operativo",
-                        "Usa inicio, actividades, decisiones, eventos finales y flujos claros.",
-                        "Mantén el alcance básico: documentación de proceso, no BPMN industrial completo."),
-                OperationalHelpSection.of("UML actividad",
-                        "Revisa acciones, decisiones y continuidad del procedimiento.",
-                        "Comprueba que cada bifurcación tenga sentido operativo."),
-                OperationalHelpSection.of("UML secuencia",
-                        "Verifica participantes, mensajes y orden temporal.",
-                        "Un mensaje ilegible o fuera de orden daña la lectura del diagrama."),
-                OperationalHelpSection.of("UML estados",
-                        "Revisa estados, transiciones, eventos y condiciones de cambio.",
-                        "Las transiciones son tan importantes como los estados."),
-                OperationalHelpSection.of("UML casos de uso",
-                        "Comprueba actores, casos de uso y asociaciones funcionales.",
-                        "Usa include/extend solo cuando esté justificado por la historia funcional."));
+                bpmnAndOperationalFlowSection(), umlActivitySection(), umlSequenceSection(),
+                umlStatesSection(), umlUseCaseSection());
+    }
+
+    private static OperationalHelpProfile behaviorForType(
+            DiagramTypeId diagramTypeId, String title, String subtitle) {
+        if (DiagramTypeId.BPMN_BASIC.equals(diagramTypeId)
+                || DiagramTypeId.OPERATIONAL_FLOW.equals(diagramTypeId)) {
+            return profile(title, subtitle, bpmnAndOperationalFlowSection());
+        }
+        if (DiagramTypeId.UML_ACTIVITY.equals(diagramTypeId)) {
+            return profile(title, subtitle, umlActivitySection());
+        }
+        if (DiagramTypeId.UML_SEQUENCE.equals(diagramTypeId)) {
+            return profile(title, subtitle, umlSequenceSection());
+        }
+        if (DiagramTypeId.UML_STATE.equals(diagramTypeId)) {
+            return profile(title, subtitle, umlStatesSection());
+        }
+        if (DiagramTypeId.UML_USE_CASE.equals(diagramTypeId)) {
+            return profile(title, subtitle, umlUseCaseSection());
+        }
+        return behavior(title, subtitle);
+    }
+
+    private static OperationalHelpSection bpmnAndOperationalFlowSection() {
+        return OperationalHelpSection.of("BPMN básico y flujo operativo",
+                "Usa inicio, actividades, decisiones, eventos finales y flujos claros.",
+                "Mantén el alcance básico: documentación de proceso, no BPMN industrial completo.");
+    }
+
+    private static OperationalHelpSection umlActivitySection() {
+        return OperationalHelpSection.of("UML actividad",
+                "Revisa acciones, decisiones y continuidad del procedimiento.",
+                "Comprueba que cada bifurcación tenga sentido operativo.");
+    }
+
+    private static OperationalHelpSection umlSequenceSection() {
+        return OperationalHelpSection.of("UML secuencia",
+                "Verifica participantes, mensajes y orden temporal.",
+                "Un mensaje ilegible o fuera de orden daña la lectura del diagrama.");
+    }
+
+    private static OperationalHelpSection umlStatesSection() {
+        return OperationalHelpSection.of("UML estados",
+                "Revisa estados, transiciones, eventos y condiciones de cambio.",
+                "Las transiciones son tan importantes como los estados.");
+    }
+
+    private static OperationalHelpSection umlUseCaseSection() {
+        return OperationalHelpSection.of("UML casos de uso",
+                "Comprueba actores, casos de uso y asociaciones funcionales.",
+                "Usa include/extend solo cuando esté justificado por la historia funcional.");
     }
 
     private static OperationalHelpProfile freeGraph(String title, String subtitle) {
