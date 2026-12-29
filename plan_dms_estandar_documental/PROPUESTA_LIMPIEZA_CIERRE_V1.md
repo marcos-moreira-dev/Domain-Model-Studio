@@ -1,40 +1,47 @@
-# Propuesta de limpieza — cierre v1
+# Propuesta de limpieza de `docs/` — cierre v1
 
-> Fecha: 2026-12-29. **Nada se borra sin aprobación.** Este documento lista candidatos
-> y una recomendación.
+> Fecha: 2026-12-29. Criterio del usuario: dejar **qué hace DMS hoy** y aprendizajes de
+> ingeniería valiosos; retirar la “lata” (cómo se construyó / tandas pasadas).
+> Todo está versionado en git, así que **es recuperable**; aun así no se borra sin tu OK.
 
-## Resultado del barrido
+## Qué propongo BORRAR (lata clara)
 
-### Tests
-- **No hay tests `@Disabled`/`@Ignore`.**
-- El único `@Deprecated` detectado está dentro de un *fixture* de texto Java en
-  `JavaExternalToolchainParserIntegrationTest` (un record de ejemplo `@Deprecated`), no es
-  un test obsoleto.
-- Las **21 fallas preexistentes** son **huecos reales** (Python 3.13/backend, refactor de
-  facades, contratos de CSS/gestos). **No son “tests sin sentido”**; borrarlas escondería
-  el hueco. Recomendación: **no borrarlas**; se corrigen o se dejan triageadas.
+| Carpeta/archivo | Archivos | Motivo |
+|---|---|---|
+| `docs/tandas/` | 92 | historial de tandas pasadas (cómo se construyó) |
+| `docs/calidad/` | 11 | auditorías Javadoc históricas |
+| `docs/implementacion/` | 1 | índice de implementación (historia) |
+| `docs/diagnostico/` | 1 | auditoría de estado anterior (ya está `docs/estado/`) |
+| `docs/release/RELEASE_CANDIDATE_0_0_1.md` | 1 | release candidate antiguo |
+| `docs/release/LIMITACIONES_CONOCIDAS_0_0_1.md` | 1 | limitaciones antiguas (superadas) |
 
-### Documentación
-- Existe historial en `docs/tandas/`, `docs/alineacion/`, `docs/diagnostico/`, etc.
-- La política del repo ya dice: la bitácora histórica no se conserva por acumulación; se
-  elimina lo que sólo registra una tanda pasada o una hipótesis abandonada, salvo valor de
-  auditoría/diagnóstico. Aun así, propongo **archivar en vez de borrar** salvo que el
-  usuario pida borrar explícitamente.
+**Total a borrar: 107 archivos.**
 
-## Recomendación (lo que propongo hacer, previo OK)
+## Qué propongo CONSERVAR (producto + ingeniería valiosa)
 
-1. **No tocar los 21 tests preexistentes** (sólo actualizar su triaje, ya hecho).
-2. **No borrar docs por ahora.** Si quieres, archivo `docs/tandas/` (historial de tandas
-   cerradas) a una carpeta `docs/archivo/tandas/` para no perder trazabilidad y dejar el
-   índice limpio. Es reversible.
-3. Revisar una lista corta de docs marcadas “legacy/deprecated” una a una (p. ej.
-   `docs/release/RELEASE_CANDIDATE_0_0_1.md`, `LIMITACIONES_CONOCIDAS_0_0_1.md`) y decidir
-   si quedan como nota de release o se archivan. No hace falta tocar código.
+- `docs/raiz/README.md`
+- `docs/user-guide/` (manual de usuario)
+- `docs/producto/` (decisiones y matriz de capacidades reales)
+- `docs/documentacion/` (mapa y política documental)
+- `docs/ia/RECURSOS_IA.md`
+- `docs/teoria/` (qué es cada tipo de diagrama)
+- `docs/tecnico/` (contratos, formato `.dms`, notaciones, empaquetado, capas)
+- `docs/arquitectura/` (arquitectura canónica del canvas/viewport/sidebar)
+- `docs/desarrollo/` (ADRs, onboarding, guía de casos de uso, cómo agregar un tipo)
+- `docs/productizacion/` (casos de uso y criterios UI/UX vigentes)
+- `docs/alineacion/` (contratos de alineación vigentes)
+- `docs/sourcecode/` (estado del motor de código→UML)
+- `docs/estado/ESTADO_ACTUAL.md`
+- `docs/release/RELEASE_NOTES.md`
+- `docs/testeo/` (guías y checklists de prueba; sirven de referencia de QA)
 
-## Pregunta para aprobar
+## Qué NO toco (segunda pasada opcional)
 
-¿Qué prefieres?
-- **(A)** Sólo archivar el historial de `docs/tandas/` (reversible, sin borrar).
-- **(B)** Además revisar/archivar las notas de release viejas (`docs/release/`).
-- **(C)** Dejar la documentación como está y cerrar sin tocar docs.
-- **(D)** Me señalas tú un archivo/carpeta concreto que sabes que ya no sirve y lo revisamos.
+Dentro de `docs/tecnico/` hay archivos `IMP01…IMP14` (planes de implementación) que son
+“cómo se hizo”; podrían retirarse en una segunda pasada si lo confirmas, pero los dejo por
+si sirven de trazabilidad técnica.
+
+## Pregunta
+
+¿Ejecuto el borrado de los **107 archivos** de la tabla? Responde **SÍ** y lo hago + commit;
+si prefieres ajustar la lista, dime qué quitar/añadir.
