@@ -61,6 +61,15 @@ Convertir Domain Model Studio en un **estándar documental**: el Markdown es la 
 
 **Cobertura completa:** cada elemento queda trazado en el viewpoint que le corresponde, verificado con matriz CU→artefactos sin huecos.
 
+> **2026-12-29 — Formalización del estándar de cobertura:** detalle en
+> `ESTANDAR_COBERTURA_ARTEFACTOS.md`. La cardinalidad (SINGLE/MULTIPLE) ya agrupa pestañas,
+> pero **hoy no exige ni cuenta artefactos faltantes**. Se define el *Perfil de entrega*
+> (producto→cliente) con unidad/mínimo/obligatoriedad por tipo, el inventario de unidades
+> esperadas, el panel de cobertura, la validación y la derivación ampliada (G1–G6).
+> **Corrección Wireframe:** no es "1 por pantalla"; es **1 documento por módulo/aplicación
+> con N pantallas dentro** (coincide con `WireframeDocument.screens()`), validadas contra
+> el flujo de pantallas del módulo.
+
 ## 7. Estándar del módulo de ayuda (F7)
 
 Ficha por tipo, 7 secciones: qué es · vocabulario · toolbar · dock derecho · cómo se trabaja · gestos/atajos · límites. Prototipo validado: **UML Secuencia** (Participante, Activación, Fragmento alt/opt/loop/par/break/critical/ref, Mensaje, Respuesta; dock: Estructura/Propiedades/Apariencia/Ayuda). Figuras anotadas programáticas (`ManualFigure*`) + recorrido guiado opcional.
@@ -79,4 +88,7 @@ Ficha por tipo, 7 secciones: qué es · vocabulario · toolbar · dock derecho �
 
 ## 10. Estado
 
-En planificación. **Gatillo de arranque:** confirmación de las decisiones abiertas → se marca **LISTO PARA IMPLEMENTAR**.
+Implementación en curso (2026-12-29): F0–F8 ejecutados en todo o en su mayoría; traza viva en
+`ESTADO_IMPLEMENTACION.md`. Formalizado el estándar de cobertura por producto/cliente en
+`ESTANDAR_COBERTURA_ARTEFACTOS.md` (trabajo nuevo G1–G6, pendiente de implementar).
+F3 (pulido visual de layout) queda parcial; F9 Óptica sigue diferido.
